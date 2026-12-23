@@ -248,3 +248,34 @@ input[type=checkbox] { width: 24px; min-height: 24px; height: 24px; accent-color
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [hidden] { display: none !important; }
 .picks { max-height: 460px; overflow-y: auto; padding-inline-end: 6px; }
+
+/* بانر الصور في أول الرئيسية */
+.reel { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+.reel::-webkit-scrollbar { display: none; }
+.slider .hero { flex: 0 0 92%; scroll-snap-align: center; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; border-width: 4px; }
+.slider.one .hero { flex-basis: 100%; }
+.slider .shot { position: relative; }
+.slider .shot img { width: 100%; height: auto; min-height: 0; aspect-ratio: 1.45; object-fit: cover; border-radius: 0; }
+.slider .shot .tag { position: absolute; top: 12px; inset-inline-start: 12px; min-height: 32px; font-size: 15px; font-weight: 800; }
+.slider .txt { padding: 14px 16px; gap: 10px; justify-items: stretch; align-content: space-between; }
+.slider h2 { color: #fff; font-size: 22px; text-wrap: balance; }
+.slider .act { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.slider .cost b { font-size: 22px; font-weight: 800; }
+.dots { display: flex; align-items: center; justify-content: center; margin-top: 6px; }
+.dot, .hold { display: grid; place-items: center; width: 28px; height: 32px; padding: 0; border: 0; background: transparent; color: var(--gold-text); }
+.hold svg.i { width: 18px; height: 18px; }
+.dot::before { content: ""; width: 10px; height: 10px; border-radius: 5px; background: var(--gold); transition: width .2s; }
+.dot[aria-current]::before { width: 22px; background: var(--red); }
+@media (prefers-reduced-motion: reduce) { .dot::before { transition: none; } }
+.pick { position: relative; }
+.pick input { min-height: 0; padding: 0; border: 0; }
+.pick:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
+@media (min-width: 900px) {
+  .reel { gap: 20px; margin-inline: 0; padding-inline: 0; }
+  .slider .hero { flex-basis: 86%; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto; }
+  .slider .shot img { aspect-ratio: auto; height: 400px; }
+  .slider .txt { padding: 40px 48px; gap: 24px; align-content: center; }
+  .slider h2 { font-size: 42px; line-height: 1.3; }
+  .slider .act { flex-direction: column; align-items: flex-start; gap: 20px; }
+  .slider .cost b { font-size: 32px; }
+}
