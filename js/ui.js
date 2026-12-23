@@ -44,6 +44,11 @@ const itemList = (o) => `<ul>${o.items.map((i) => `<li><b>${qtyText(i.qty, i.uni
 const branchName = (id) => { const b = Store.branch(id); return b ? (b.name.startsWith('فرع') ? b.name : `فرع ${b.name}`) : ''; };
 const openBranches = () => BRANCHES.filter((b) => !Store.db.closed.includes(b.id));
 const branchOptions = (sel, first) => `<option value="">${first}</option>` + openBranches().map((b) => `<option value="${b.id}"${b.id === sel ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
+// المناطق ورسومها. لو مفيش مناطق لسه، بنستعمل الرسوم الثابتة
+const zones = () => Store.db.zones.filter((z) => z.active);
+const zoneOf = (id) => zones().find((z) => String(z.id) === String(id || ''));
+const feeFor = (mode, id) => (mode !== 'delivery' ? 0 : !zones().length ? Store.db.fee : zoneOf(id) ? zoneOf(id).fee : null);
+const zoneOptions = (sel) => '<option value="">اختار المنطقة</option>' + zones().map((z) => `<option value="${z.id}"${String(z.id) === String(sel || '') ? ' selected' : ''}>${esc(z.name)}، ${z.fee ? money(z.fee) : 'توصيل مجاني'}</option>`).join('');
 // بيحط رسالة الخطأ تحت الحقل ويوقف عند أول واحد غلط
 function check(form, rules) {
   let first = null;

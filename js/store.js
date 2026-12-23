@@ -2,7 +2,7 @@
 // المفتاح ده عام ومصمم يظهر في المتصفح. الحماية الفعلية في صلاحيات القاعدة (db/001_schema.sql).
 const Store = (() => {
   const URL_ = 'https://iajdywnpebbiayenbnmm.supabase.co', KEY = 'sb_publishable_zn5H7M8u7h8aFgqnGdkUdw_pGybm9dd';
-  const CART = 'ko-cart-v2', MENU = 'ko-menu-v2', DOMAIN = '@staff.khaledomar.invalid';
+  const CART = 'ko-cart-v2', MENU = 'ko-menu-v3', DOMAIN = '@staff.khaledomar.invalid';
   // لو الشبكة علّقت النداء بنقطعه ونعيده. الإعادة للقراءة، وللطلبات اللي ليها مفتاح بيمنع التكرار بس.
   const SAFE = /\/rpc\/(place_order|phone_order|track_order|admin_stats)$/;
   async function steady(url, opt = {}) {
@@ -14,7 +14,7 @@ const Store = (() => {
   }
   const sb = supabase.createClient(URL_, KEY, { global: { fetch: steady } });
   const subs = new Set(), emit = (src) => subs.forEach((f) => f(src));
-  const db = { fee: 0, samplePrices: true, accepting: false, banner: { on: false }, discount: { on: false, all: 0, cats: {}, until: null }, products: [], closed: [], out: {}, orders: [] };
+  const db = { fee: 0, samplePrices: true, accepting: false, banner: { on: false }, discount: { on: false, all: 0, cats: {}, until: null }, products: [], zones: [], closed: [], out: {}, orders: [] };
   const state = { ready: false, me: null, staff: [], stats: {}, tracked: {} };
   let cart, channel, seen = '';
   const readCart = () => { try { cart = JSON.parse(localStorage.getItem(CART)); } catch (e) { cart = null; } if (!cart) cart = { lines: {}, notes: {}, draft: {}, mine: [] }; };
@@ -31,13 +31,13 @@ const Store = (() => {
     const ask = async () => { const { data, error } = await sb.rpc('catalog', {}, { get: true }); if (error) throw error; return data; };
     let timer; const first = ask(), second = new Promise((ok, no) => { timer = setTimeout(() => ask().then(ok, no), 2000); first.catch(() => { clearTimeout(timer); ask().then(ok, no); }); });
     const got = await Promise.any([first, second]); clearTimeout(timer);
-    const { settings: s, products: p, closed, out: o } = got, out = {};
+    const { settings: s, products: p, zones, closed, out: o } = got, out = {};
     o.forEach((x) => { (out[x.branch_id] = out[x.branch_id] || []).push(x.product_id); });
-    const next = { fee: Number(s.fee), samplePrices: s.sample_prices, accepting: s.accepting, banner: s.banner, discount: s.discount, products: p.map(({ active, sort, ...x }) => ({ ...x, price: Number(x.price), now: Number(x.now), on: active })), closed, out };
+    const next = { fee: Number(s.fee), samplePrices: s.sample_prices, accepting: s.accepting, banner: s.banner, discount: s.discount, products: p.map(({ active, sort, ...x }) => ({ ...x, price: Number(x.price), now: Number(x.now), on: active })), zones: zones.map((z) => ({ ...z, fee: Number(z.fee) })), closed, out };
     const changed = Object.keys(next).some((k) => JSON.stringify(next[k]) !== JSON.stringify(db[k]));
     Object.assign(db, next); try { localStorage.setItem(MENU, JSON.stringify(next)); } catch (e) { /* عادي */ } return changed;
   }
-  const order = (r) => ({ id: r.id, created: Date.parse(r.created_at), src: r.src, mode: r.mode, name: r.name || '', phone: r.phone || '', address: r.address || '', branch: r.branch_id || '', status: r.status, reason: r.reason || '', items: r.items, fee: Number(r.fee), total: Number(r.total), log: r.log.map((l) => ({ s: l.s, t: Date.parse(l.t) })) });
+  const order = (r) => ({ id: r.id, created: Date.parse(r.created_at), src: r.src, mode: r.mode, name: r.name || '', phone: r.phone || '', address: r.address || '', zone: r.zone || '', branch: r.branch_id || '', status: r.status, reason: r.reason || '', items: r.items, fee: Number(r.fee), total: Number(r.total), log: r.log.map((l) => ({ s: l.s, t: Date.parse(l.t) })) });
   function merge(rows) { rows.forEach((r) => { if (r.updated_at > seen) seen = r.updated_at; const o = order(r), i = db.orders.findIndex((x) => x.id === o.id); if (i < 0) db.orders.push(o); else db.orders[i] = o; }); }
 
   // المفتوح كله، واللي خلص من أول امبارح
@@ -113,6 +113,8 @@ const Store = (() => {
   const setProduct = (id, k, v) => edit(sb.from('products').update({ [COL[k] || k]: v }).eq('id', id).select('id'));
   const addProduct = (p) => edit(sb.from('products').insert(p));
   const setSettings = (p) => edit(sb.from('settings').update(p).eq('id', 1).select('id'));
+  const setZone = (id, p) => edit(sb.from('zones').update(p).eq('id', id).select('id'));
+  const saveZones = (rows) => edit(sb.from('zones').upsert(rows, { onConflict: 'name' }));
   const setClosed = (id, v) => edit(sb.from('branches').update({ closed: v }).eq('id', id).select('id'));
   const setOut = (b, p, v) => edit(v ? sb.from('branch_out').insert({ branch_id: b, product_id: p }) : sb.from('branch_out').delete().eq('branch_id', b).eq('product_id', p).select('product_id'));
 
@@ -147,7 +149,7 @@ const Store = (() => {
   const branchOnly = (p) => (CATS.find((c) => c.id === p.cat) || {}).order === 'branch';
   return {
     db, get cart() { return cart; }, get ready() { return state.ready; }, get me() { return state.me; }, get staff() { return state.staff; }, get stats() { return state.stats; },
-    on: (f) => subs.add(f), boot, saveCart, product, branchOnly, track, place, phoneOrder, move, setProduct, addProduct, setSettings, setClosed, setOut, login, logout, loadStaff, staffAdmin, firstAdmin, loadStats, lookup,
+    on: (f) => subs.add(f), boot, saveCart, product, branchOnly, track, place, phoneOrder, move, setProduct, addProduct, setSettings, setZone, saveZones, setClosed, setOut, login, logout, loadStaff, staffAdmin, firstAdmin, loadStats, lookup,
     branch: (id) => BRANCHES.find((b) => b.id === id),
     lines: () => Object.keys(cart.lines).map((id) => ({ p: product(id), qty: byKilo(product(id)) ? cart.lines[id] : Math.ceil(cart.lines[id]), note: cart.notes[id] || '' })).filter((l) => l.p && l.p.on && !branchOnly(l.p)),
     total: (o) => o.total,

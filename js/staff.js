@@ -5,7 +5,7 @@ const Staff = (() => {
   // بحث سريع في قوايم الأصناف الطويلة
   const off = (k, p, keep) => (ui.f[k] && !keep && !norm(p.name + ' ' + grpOf(p)).includes(norm(ui.f[k])) ? ' hidden' : '');
   const finder = (k) => `<label class="f" for="f-${k}">دوّر على صنف<input id="f-${k}" type="search" data-find="${k}" value="${esc(ui.f[k])}" autocomplete="off"></label>`;
-  const blankPo = () => ({ name: '', phone: '', address: '', mode: 'delivery', branch: '', lines: {}, note: '' });
+  const blankPo = () => ({ name: '', phone: '', address: '', zone: '', mode: 'delivery', branch: '', lines: {}, note: '' });
   ui.po = blankPo();
   const orders = () => Store.db.orders;
   const LIVE = ['confirmed', 'preparing', 'ready', 'out'];
@@ -24,7 +24,7 @@ const Staff = (() => {
 
   const head = (o) => `<div class="between"><span class="id">${o.id}</span><span class="soft ${['new', 'confirmed'].includes(o.status) && Date.now() - o.created > 6e5 ? 'late' : ''}" data-ago="${o.created}">${ago(o.created)}</span></div>
     <div class="row wrapx"><span class="tag">${o.mode === 'pickup' ? 'استلام' : 'توصيل'}</span>${o.src === 'phone' ? '<span class="tag">من التليفون</span>' : ''}</div>`;
-  const who = (o) => `<div><b>${esc(o.name)}</b><br><a class="tel" dir="ltr" href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.address ? `<br><span>${esc(o.address)}</span>` : ''}</div>`;
+  const who = (o) => `<div><b>${esc(o.name)}</b><br><a class="tel" dir="ltr" href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.zone ? `<br><b>${esc(o.zone)}</b>` : ""}${o.address ? `<br><span>${esc(o.address)}</span>` : ''}</div>`;
   const pay = (o) => `<div class="between"><span class="soft">يتحصّل كاش</span><span class="price">${money(Store.total(o))}</span></div>`;
 
   const NEXT = { confirmed: 'ابدأ التحضير', preparing: 'جهز', ready: (o) => (o.mode === 'pickup' ? 'العميل استلم' : 'خرج للتوصيل'), out: 'اتسلّم للعميل' };
@@ -45,16 +45,16 @@ const Staff = (() => {
   }
   function poForm() {
     const p = ui.po, ps = Store.db.products.filter((x) => x.on && !Store.branchOnly(x));
-    const sub = Object.keys(p.lines).reduce((a, id) => a + (Store.product(id) || { now: 0 }).now * p.lines[id], 0), fee = p.mode === 'delivery' ? Store.db.fee : 0;
+    const sub = Object.keys(p.lines).reduce((a, id) => a + (Store.product(id) || { now: 0 }).now * p.lines[id], 0), fee = feeFor(p.mode, p.zone);
     return `<form id="po" class="section stack" novalidate><div class="between"><h2>طلب من التليفون</h2><button type="button" class="btn plain sm" data-act="poClose">إقفل</button></div>
       <div class="half stack"><div class="stack"><div class="pick2"><button type="button" class="opt" data-act="poMode" data-id="delivery" aria-pressed="${p.mode === 'delivery'}">توصيل</button><button type="button" class="opt" data-act="poMode" data-id="pickup" aria-pressed="${p.mode === 'pickup'}">استلام</button></div>
         <label class="f">اسم العميل<input name="name" id="po-name" maxlength="60" value="${esc(p.name)}"><span class="err" data-err="name"></span></label>
         <label class="f">الموبايل<input name="phone" id="po-phone" type="tel" dir="ltr" style="text-align:right" maxlength="20" value="${esc(p.phone)}"><span class="err" data-err="phone"></span></label>
-        ${p.mode === 'delivery' ? `<label class="f">العنوان<textarea name="address" id="po-address" rows="2" maxlength="300">${esc(p.address)}</textarea><span class="err" data-err="address"></span></label>` : ''}
+        ${p.mode === 'delivery' ? `${zones().length ? `<label class="f">منطقة التوصيل<select name="zone" id="po-zone">${zoneOptions(p.zone)}</select><span class="err" data-err="zone"></span></label>` : ""}<label class="f">العنوان<textarea name="address" id="po-address" rows="2" maxlength="300">${esc(p.address)}</textarea><span class="err" data-err="address"></span></label>` : ''}
         <label class="f">${p.mode === 'delivery' ? 'الفرع اللي هيجهّز' : 'فرع الاستلام'}<select name="branch" id="po-branch">${branchOptions(p.branch, 'اختار الفرع')}</select><span class="err" data-err="branch"></span></label>
         <label class="f">ملاحظات<input name="note" id="po-note" maxlength="200" value="${esc(p.note)}"></label></div>
       <div class="stack"><h3>الأصناف</h3>${finder("po")}<span class="err" data-err="items"></span><div class="stack picks">${ps.map((x) => `<div class="between" data-in="po" data-n="${esc(x.name + " " + grpOf(x))}"${p.lines[x.id] ? " data-keep" : ""}${off("po", x, p.lines[x.id])}><span>${esc(x.name)} <span class="soft">${esc(x.unit)}، ${x.cut ? `<s>${money(x.price)}</s> ` : ""}${money(x.now)}</span></span><span class="qty"><button type="button" data-act="poQty" data-id="${esc(x.id)}" data-d="1" aria-label="زوّد ${esc(x.name)}">+</button><b>${p.lines[x.id] || 0}</b><button type="button" data-act="poQty" data-id="${esc(x.id)}" data-d="-1" aria-label="قلّل ${esc(x.name)}">−</button></span></div>`).join('')}</div>
-        <p class="note">التورت بتتحجز من الفرع. وجّه العميل لأقرب فرع ليه.</p><div class="sum"><div class="between t" style="border:0;padding:0"><span>الإجمالي</span><span>${money(sub ? sub + fee : 0)}</span></div></div><button class="btn big">سجّل الطلب</button></div></div></form>`;
+        <p class="note">التورت بتتحجز من الفرع. وجّه العميل لأقرب فرع ليه.</p><div class="sum"><div class="between t" style="border:0;padding:0"><span>الإجمالي</span><span>${money(sub ? sub + (fee || 0) : 0)}</span></div>${fee === null ? `<span class="soft">من غير التوصيل، اختار المنطقة</span>` : fee ? `<span class="soft">منهم ${money(fee)} توصيل</span>` : ""}</div><button class="btn big">سجّل الطلب</button></div></div></form>`;
   }
 
   const bars = (rows, fmt) => { const max = Math.max(1, ...rows.map((r) => r[1])); return rows.length ? rows.map((r, i) => `<div class="bar${i ? '' : ' first'}"><span>${esc(r[0])}</span><i style="width:${(r[1] / max) * 100}%"></i><b>${fmt(r[1])}</b></div>`).join('') : '<p class="soft">لسه مفيش طلبات في الفترة دي</p>'; };
@@ -87,7 +87,9 @@ const Staff = (() => {
     branches() {
       return `<section class="section stack"><h2>الطلب من التطبيق</h2><label class="row"><input type="checkbox" id="accepting" ${Store.db.accepting ? 'checked' : ''}><b>التطبيق بيستقبل طلبات من العملاء</b></label><p class="soft">وهو مقفول العميل بيشوف المنيو بس، والكول سنتر يقدر يسجّل طلبات التليفون.</p></section>
         <section class="section stack"><h2>الفروع اللي بتستقبل طلبات</h2><p class="soft">الفرع المقفول مابيظهرش للعميل ولا للكول سنتر في الطلبات الجديدة.</p><div class="checks">${BRANCHES.map((b) => `<label><input type="checkbox" id="br-${b.id}" data-open="${b.id}" ${Store.db.closed.includes(b.id) ? '' : 'checked'}>${esc(b.name)}</label>`).join('')}</div></section>
-        <form id="fee" class="section stack" novalidate><h2>رسوم التوصيل</h2><label class="f">المبلغ بالجنيه<input name="fee" id="fee-v" inputmode="decimal" dir="ltr" style="text-align:right" value="${Store.db.fee}"><span class="err" data-err="fee"></span></label><button class="btn">احفظ الرسوم</button></form>`;
+        <section class="section stack"><h2>رسوم التوصيل حسب المنطقة</h2>${Store.db.zones.length ? Store.db.zones.map((z) => `<div class="between wrapx"><b>${esc(z.name)}</b><span class="row"><label class="row">الرسوم<input type="text" inputmode="decimal" dir="ltr" style="width:90px" id="zf-${z.id}" data-zfee="${z.id}" value="${z.fee}"></label><label class="row"><input type="checkbox" id="zo-${z.id}" data-zon="${z.id}" ${z.active ? "checked" : ""}>بنوصّلها</label></span></div>`).join("") : "<p class=\"soft\">لسه مفيش مناطق. لحد ما تضيفها، كل الطلبات بتتحسب بالرسوم الثابتة اللي تحت.</p>"}
+          <form id="zones" class="stack" novalidate><label class="f">ضيف مناطق، كل منطقة في سطر وبعدها الرسوم<textarea name="list" id="zn-list" rows="5" placeholder="سموحة 25&#10;العجمي 40"></textarea><span class="err" data-err="list"></span></label><p class="soft">لو كتبت منطقة موجودة برقم جديد، رسومها هتتعدّل.</p><button class="btn">احفظ المناطق</button></form></section>
+        <form id="fee" class="section stack" novalidate ${zones().length ? "hidden" : ""}><h2>رسوم ثابتة لكل المناطق</h2><label class="f">المبلغ بالجنيه<input name="fee" id="fee-v" inputmode="decimal" dir="ltr" style="text-align:right" value="${Store.db.fee}"><span class="err" data-err="fee"></span></label><button class="btn">احفظ الرسوم</button></form>`;
     },
     offer() {
       const b = Store.db.banner, d = Store.db.discount, over = d.on && d.until && Date.parse(d.until) <= Date.now();
@@ -179,6 +181,9 @@ const Staff = (() => {
     if (t.id === 'ccq') { ui.q = t.value; $('#cclist').innerHTML = ccList(); clearTimeout(finding); const q = latin(ui.q.trim()); finding = setTimeout(async () => { await Store.lookup(q); if ($('#cclist') && latin(ui.q.trim()) === q) $('#cclist').innerHTML = ccList(); }, 500); return; }
     if (t.closest('#po') && t.name) ui.po[t.name] = t.value;
     if (e.type !== 'change') return;
+    if (t.id === 'po-zone') again();
+    if (d.zfee) { const n = num(t.value); if (!(n >= 0)) { toast('اكتب رقم، أو صفر لو مجاني'); t.value = Store.db.zones.find((z) => z.id === Number(d.zfee)).fee; return; } Store.setZone(Number(d.zfee), { fee: n }).then((ok) => ok && toast('رسوم المنطقة اتحفظت')); }
+    if (d.zon) Store.setZone(Number(d.zon), { active: t.checked });
     if (t.id === 'my-branch') { ui.branch = t.value; try { localStorage.setItem('ko-branch', t.value); } catch (x) { /* عادي */ } again(); }
     if (d.assign) { ui.assign[d.assign] = t.value; again(); }
     if (d.out) Store.setOut(myBranch(), d.out, t.checked);
@@ -213,9 +218,9 @@ const Staff = (() => {
     if (f.id === 'po') {
       const p = ui.po, phone = cleanPhone(p.phone), ids = Object.keys(p.lines), gone = p.branch ? Store.missing(p.branch, ids) : [];
       const rules = [['name', p.name.trim().length < 2, 'اكتب اسم العميل'], ['phone', !okPhone(phone), 'رقم الموبايل لازم 11 رقم ويبدأ بـ01'], ['branch', !p.branch || gone.length > 0, gone.length ? `خلص في الفرع ده: ${gone.join('، ')}` : 'اختار الفرع'], ['items', !ids.length, 'ضيف صنف واحد على الأقل']];
-      if (p.mode === 'delivery') rules.splice(2, 0, ['address', p.address.trim().length < 8, 'اكتب العنوان بالتفصيل']);
+      if (p.mode === 'delivery') rules.splice(2, 0, ['zone', feeFor(p.mode, p.zone) === null, 'اختار المنطقة'], ['address', p.address.trim().length < 8, 'اكتب العنوان بالتفصيل']);
       if (!check(f, rules)) return;
-      btn.disabled = true; const id = await Store.phoneOrder({ mode: p.mode, name: p.name.trim(), phone, address: p.address.trim(), branch: p.branch, items: ids.map((id, i) => ({ id, qty: p.lines[id], note: i ? '' : p.note.trim() })) });
+      btn.disabled = true; const id = await Store.phoneOrder({ mode: p.mode, name: p.name.trim(), phone, address: p.address.trim(), zone: p.mode === 'delivery' ? p.zone : '', fee: String(feeFor(p.mode, p.zone)), branch: p.branch, items: ids.map((id, i) => ({ id, qty: p.lines[id], note: i ? '' : p.note.trim() })) });
       if (!id) { btn.disabled = false; return; } ui.po = blankPo(); ui.phone = false; ui.tab = 'live'; again(); toast(`طلب ${id} اتسجّل وراح للفرع`);
     }
     if (f.id === 'newp') {
@@ -223,6 +228,12 @@ const Staff = (() => {
       if (!check(f, [['name', v('name').length < 2, 'اكتب اسم الصنف'], ['unit', !v('unit'), 'اكتب الوحدة'], ['price', !(price > 0), 'اكتب السعر بالأرقام']])) return;
       const p = { id: 'p' + Date.now(), cat: v('cat'), name: v('name'), unit: v('unit'), price, badge: 'جديد' };
       btn.disabled = true; if (!(await Store.addProduct(p))) return; const n = $('#newp'); if (n) n.reset(); toast(`${p.name} اتضاف للمنيو`);
+    }
+    if (f.id === 'zones') {
+      const rows = new Map(), bad = [];
+      latin(f.elements.list.value).split('\n').map((s) => s.trim()).filter(Boolean).forEach((s) => { const m = s.match(/^(.*?)[\s:=،,\-]+(\d+(?:\.\d{1,2})?)\s*(?:ج|جنيه|ج\.م)?$/), n = m && m[1].replace(/\s+/g, ' ').trim(); if (n && n.length >= 2 && n.length <= 50) rows.set(n, { name: n, fee: Number(m[2]), active: true }); else bad.push(s); });
+      if (!check(f, [['list', !rows.size || bad.length > 0, bad.length ? `السطر ده ناقص الاسم أو الرسوم: ${bad[0]}` : 'اكتب منطقة واحدة على الأقل']])) return;
+      btn.disabled = true; const ok = await Store.saveZones([...rows.values()]); btn.disabled = false; if (ok) { const a = $('#zn-list'); if (a) a.value = ''; toast('المناطق اتحفظت'); } return;
     }
     if (f.id === 'fee') { const n = num(v('fee')); if (!check(f, [['fee', !(n >= 0), 'اكتب رقم، أو صفر لو مجاني']])) return; if (await Store.setSettings({ fee: n })) toast('الرسوم اتحفظت'); }
     if (f.id === 'discount') {

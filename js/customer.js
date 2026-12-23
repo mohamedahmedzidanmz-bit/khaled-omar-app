@@ -94,7 +94,7 @@ const Customer = (() => {
           <h2>تستلم إزاي؟</h2><div class="pick2"><button type="button" class="opt" data-act="mode" data-id="delivery" aria-pressed="${mode === 'delivery'}">توصيل للبيت</button><button type="button" class="opt" data-act="mode" data-id="pickup" aria-pressed="${mode === 'pickup'}">استلام من الفرع</button></div>
           <label class="f">الاسم<input name="name" id="co-name" autocomplete="name" maxlength="60" value="${esc(d.name)}" placeholder="اسمك"><span class="err" data-err="name"></span></label>
           <label class="f">رقم الموبايل<input name="phone" id="co-phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" style="text-align:right" maxlength="20" value="${esc(d.phone)}" placeholder="01xxxxxxxxx"><span class="err" data-err="phone"></span></label>
-          ${mode === 'delivery' ? `<label class="f">العنوان<textarea name="address" id="co-address" rows="3" maxlength="300" autocomplete="street-address" placeholder="المنطقة، الشارع، رقم العمارة والدور">${esc(d.address)}</textarea><span class="err" data-err="address"></span></label>`
+          ${mode === 'delivery' ? `${zones().length ? `<label class="f">منطقة التوصيل<select name="zone" id="co-zone">${zoneOptions(d.zone)}</select><span class="err" data-err="zone"></span></label><p class="soft">منطقتك مش في القايمة؟ كلمنا على <b class="en" dir="ltr">${HOTLINE}</b>.</p>` : ""}<label class="f">العنوان<textarea name="address" id="co-address" rows="3" maxlength="300" autocomplete="street-address" placeholder="المنطقة، الشارع، رقم العمارة والدور">${esc(d.address)}</textarea><span class="err" data-err="address"></span></label>`
             : `<label class="f">الفرع<select name="branch" id="co-branch">${branchOptions(d.branch, 'اختار الفرع')}</select><span class="err" data-err="branch">${gone.length ? `خلص النهارده في الفرع ده: ${gone.map(esc).join('، ')}. اختار فرع تاني أو شيله من السلة.` : ''}</span></label>`}
           <h2>الدفع</h2><div class="opt row" style="border-color:var(--red);background:#fff">${icon('check')}<b>كاش عند الاستلام</b></div>
         </div><aside class="stack">${summary(mode)}<button class="btn big" ${Store.db.accepting ? "" : "disabled"}>${Store.db.accepting ? "اطلب دلوقتي" : "الطلب من التطبيق لسه مافتحش"}</button></aside></form></div>`;
@@ -139,8 +139,8 @@ const Customer = (() => {
     return bs.map((b) => { const shut = Store.db.closed.includes(b.id); return `<div class="card row"><span style="color:var(--red)">${icon('pin')}</span><div class="grow"><h3>${esc(b.name)}</h3>${b.hint ? `<span class="soft">${b.hint}</span><br>` : ''}${b.cafe ? '<span class="tag goldbg">فيه خالد كافيه</span>' : ''}${shut ? '<span class="tag off">مش بيستقبل طلبات دلوقتي</span>' : ''}${b.at ? '' : `<span class="soft">للعنوان كلمنا على ${HOTLINE}</span>`}</div>${b.at ? `<a class="btn line sm" href="https://www.google.com/maps?q=${b.at.join(',')}" target="_blank" rel="noopener" aria-label="موقع فرع ${esc(b.name)} على الخريطة">الموقع</a>` : `<a class="icon-btn" href="tel:${HOTLINE}" aria-label="اتصل بـ${HOTLINE}">${icon('phone')}</a>`}</div>`; }).join('');
   }
   function summary(mode, inCart) {
-    const sub = Store.lines().reduce((a, l) => a + l.p.now * l.qty, 0), saved = Store.lines().reduce((a, l) => a + (l.p.price - l.p.now) * l.qty, 0), fee = mode === 'delivery' ? Store.db.fee : 0;
-    return `<div class="sum"><div class="between"><span>المنتجات</span><b>${money(sub)}</b></div>${saved > 0 ? `<div class="between gold"><span>وفّرت من خصم اليوم</span><b>${money(saved)}</b></div>` : ""}<div class="between"><span>${inCart ? 'التوصيل (لو طلبت للبيت)' : 'التوصيل'}</span><b>${fee ? money(fee) : 'مفيش'}</b></div><div class="between t"><span>الإجمالي</span><span>${money(inCart ? sub : sub + fee)}</span></div>${inCart ? '<span class="soft">من غير التوصيل</span>' : ''}</div>`;
+    const sub = Store.lines().reduce((a, l) => a + l.p.now * l.qty, 0), saved = Store.lines().reduce((a, l) => a + (l.p.price - l.p.now) * l.qty, 0), fee = feeFor(mode, Store.cart.draft.zone);
+    return `<div class="sum"><div class="between"><span>المنتجات</span><b>${money(sub)}</b></div>${saved > 0 ? `<div class="between gold"><span>وفّرت من خصم اليوم</span><b>${money(saved)}</b></div>` : ""}<div class="between"><span>${inCart ? 'التوصيل (لو طلبت للبيت)' : 'التوصيل'}</span><b>${fee === null ? 'حسب المنطقة' : fee ? money(fee) : 'مفيش'}</b></div><div class="between t"><span>الإجمالي</span><span>${money(inCart ? sub : sub + fee)}</span></div>${inCart || fee === null ? '<span class="soft">من غير التوصيل</span>' : ''}</div>`;
   }
   function orderTrack(o) {
     const flow = FLOW[o.mode], at = flow.indexOf(o.status), stamp = (s) => { const l = o.log.find((x) => x.s === s); return l ? `<span class="soft">${time(l.t)}</span>` : ''; };
@@ -150,7 +150,7 @@ const Customer = (() => {
       <div class="order">${itemList(o)}<div class="between"><b>الإجمالي</b><span class="price">${money(Store.total(o))}</span></div></div><a class="btn line" href="tel:${HOTLINE}">${icon('phone')}كلمنا بخصوص الطلب</a></section>`;
   }
 
-  const saveDraft = () => { const f = $('#checkout'); if (!f) return; ['name', 'phone', 'address', 'branch'].forEach((k) => { if (f.elements[k]) Store.cart.draft[k] = f.elements[k].value; }); Store.saveCart(); };
+  const saveDraft = () => { const f = $('#checkout'); if (!f) return; ['name', 'phone', 'zone', 'address', 'branch'].forEach((k) => { if (f.elements[k]) Store.cart.draft[k] = f.elements[k].value; }); Store.saveCart(); };
   const acts = {
     cat(el) { ui.cat = el.dataset.id; ui.q = ''; if (location.hash === '#menu') App.render(); else location.hash = 'menu'; },
     filter(el) { ui.cat = el.dataset.id; document.querySelectorAll('[data-act=filter]').forEach((b) => b.setAttribute('aria-pressed', b === el)); $('#results').innerHTML = results(); },
@@ -170,7 +170,7 @@ const Customer = (() => {
     if (e.target.id === 'q') { ui.q = e.target.value; $('#results').innerHTML = results(); }
     if (e.target.id === 'bq') { ui.bq = e.target.value; $('#blist').innerHTML = branchList(); }
     if (e.target.id === 'pnote') ui.note = e.target.value;
-    if (e.target.closest('#checkout')) { saveDraft(); if (e.target.name === 'branch' && e.type === 'change') App.render(true); }
+    if (e.target.closest('#checkout')) { saveDraft(); if (['branch', 'zone'].includes(e.target.name) && e.type === 'change') App.render(true); }
   }
   async function submit(f) {
     if (f.id === 'track') {
@@ -183,11 +183,11 @@ const Customer = (() => {
       const d = Store.cart.draft, mode = d.mode || 'delivery', phone = cleanPhone(d.phone), ls = Store.lines();
       const gone = mode === 'pickup' && d.branch ? Store.missing(d.branch, ls.map((l) => l.p.id)) : [];
       const shut = Store.db.closed.includes(d.branch);
-      const ok = check(f, [['name', (d.name || '').trim().length < 2, 'اكتب اسمك'], ['phone', !okPhone(phone), 'اكتب رقم موبايل مصري صحيح من 11 رقم'],
+      const ok = check(f, [...(mode === 'delivery' && feeFor(mode, d.zone) === null ? [['zone', true, 'اختار منطقتك عشان نحسب التوصيل']] : [['zone', false, '']]), ['name', (d.name || '').trim().length < 2, 'اكتب اسمك'], ['phone', !okPhone(phone), 'اكتب رقم موبايل مصري صحيح من 11 رقم'],
         mode === 'delivery' ? ['address', (d.address || '').trim().length < 8, 'اكتب العنوان بالتفصيل عشان نوصلك'] : ['branch', !d.branch || shut || gone.length > 0, gone.length ? `خلص النهارده في الفرع ده: ${gone.join('، ')}. اختار فرع تاني أو شيله من السلة.` : 'اختار الفرع اللي هتستلم منه']]);
       if (!ok || !ls.length) return;
       const btn = $('.btn.big', f); btn.disabled = true; btn.textContent = 'بنبعت الطلب…';
-      const o = await Store.place({ sub: String(Math.round(ls.reduce((a, l) => a + l.p.now * l.qty, 0) * 100) / 100), mode, name: d.name.trim(), phone, address: (d.address || '').trim(), branch: d.branch, items: ls.map((l) => ({ id: l.p.id, qty: l.qty, note: l.note })) });
+      const o = await Store.place({ sub: String(Math.round(ls.reduce((a, l) => a + l.p.now * l.qty, 0) * 100) / 100), fee: String(feeFor(mode, d.zone)), zone: mode === 'delivery' ? d.zone || '' : '', mode, name: d.name.trim(), phone, address: (d.address || '').trim(), branch: d.branch, items: ls.map((l) => ({ id: l.p.id, qty: l.qty, note: l.note })) });
       if (!o) { App.render(true); return; }
       const c = Store.cart; c.lines = {}; c.notes = {}; Store.saveCart();
       ui.track = null; ui.trackErr = ''; location.hash = 'done-' + o.id;
