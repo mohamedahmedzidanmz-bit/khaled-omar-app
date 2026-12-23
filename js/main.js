@@ -26,6 +26,7 @@ const App = (() => {
     $('#view').innerHTML = w.area.views[w.route](w.arg);
     dirty.forEach(([i, k, v]) => { const f = document.getElementById(i); if (f) f[k] = v; });
     chrome();
+    if (w.area.after) w.area.after(w.route);
     if (keep === true) {
       scrollTo(0, y);
       let el = id && id !== 'view' ? document.getElementById(id) : null;

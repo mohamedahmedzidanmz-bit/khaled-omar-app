@@ -112,6 +112,19 @@ const Store = (() => {
   const COL = { on: 'active' };
   const setProduct = (id, k, v) => edit(sb.from('products').update({ [COL[k] || k]: v }).eq('id', id).select('id'));
   const addProduct = (p) => edit(sb.from('products').insert(p));
+  // الصورة بتتصغّر على جهاز الإدارة قبل الرفع عشان التطبيق يفضل خفيف
+  async function setPhoto(id, file) {
+    let blob = null;
+    try {
+      const b = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 1200 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height);
+      for (const q of [0.85, 0.7, 0.5]) { blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', q)); if (blob && blob.size <= 1000000) break; }
+    } catch (e) { blob = null; }
+    if (!blob) { toast('الملف ده مش صورة نقدر نفتحها. جرّب JPG أو PNG'); return false; }
+    const name = crypto.randomUUID() + '.jpg', up = await run(sb.storage.from('products').upload(name, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+    return up.ok && setProduct(id, 'photo', name);
+  }
   const setSettings = (p) => edit(sb.from('settings').update(p).eq('id', 1).select('id'));
   const setZone = (id, p) => edit(sb.from('zones').update(p).eq('id', id).select('id'));
   const saveZones = (rows) => edit(sb.from('zones').upsert(rows, { onConflict: 'name' }));
@@ -149,7 +162,7 @@ const Store = (() => {
   const branchOnly = (p) => (CATS.find((c) => c.id === p.cat) || {}).order === 'branch';
   return {
     db, get cart() { return cart; }, get ready() { return state.ready; }, get me() { return state.me; }, get staff() { return state.staff; }, get stats() { return state.stats; },
-    on: (f) => subs.add(f), boot, saveCart, product, branchOnly, track, place, phoneOrder, move, setProduct, addProduct, setSettings, setZone, saveZones, setClosed, setOut, login, logout, loadStaff, staffAdmin, firstAdmin, loadStats, lookup,
+    on: (f) => subs.add(f), boot, saveCart, product, branchOnly, track, place, phoneOrder, move, setProduct, setPhoto, photos: URL_ + '/storage/v1/object/public/products/', addProduct, setSettings, setZone, saveZones, setClosed, setOut, login, logout, loadStaff, staffAdmin, firstAdmin, loadStats, lookup,
     branch: (id) => BRANCHES.find((b) => b.id === id),
     lines: () => Object.keys(cart.lines).map((id) => ({ p: product(id), qty: byKilo(product(id)) ? cart.lines[id] : Math.ceil(cart.lines[id]), note: cart.notes[id] || '' })).filter((l) => l.p && l.p.on && !branchOnly(l.p)),
     total: (o) => o.total,

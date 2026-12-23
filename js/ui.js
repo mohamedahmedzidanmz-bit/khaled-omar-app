@@ -14,7 +14,16 @@ const priceTag = (p) => (p.cut ? `<span class="price"><s class="was"><span class
 const time = (t) => new Date(t).toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
 const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'دلوقتي' : m < 60 ? `من ${m} دقيقة` : m < 1440 ? `من ${Math.floor(m / 60)} س${m % 60 ? ` و${m % 60} د` : ''}` : `من ${Math.floor(m / 1440)} يوم`; };
 const img = (name) => `img/${/^[\w-]+$/.test(name) ? name : 'milky'}.jpg`;
-const photo = (p) => img(PRODUCTS.some((x) => x.id === p.id) ? p.id : (CATS.find((c) => c.id === p.cat) || CATS[1]).img);
+// صورة مرفوعة من الإدارة، وإلا صورة الصنف اللي مع التطبيق، وإلا صورة القسم
+const ownPhoto = (p) => !!p.photo || PRODUCTS.some((x) => x.id === p.id);
+const photo = (p) => (p.photo ? Store.photos + encodeURIComponent(p.photo) : img(PRODUCTS.some((x) => x.id === p.id) ? p.id : (CATS.find((c) => c.id === p.cat) || CATS[1]).img));
+// بانر أول الصفحة: واحد من الأكثر مبيعًا وواحد من الجديد بالتبادل، لحد 4 من كل نوع، وبصورة خاصة بس
+const starred = (k) => Store.db.products.filter((p) => p[k] && p.on);
+function slideItems() {
+  const best = starred('best').filter(ownPhoto).slice(0, 4), fresh = starred('fresh').filter(ownPhoto).slice(0, 4), out = [];
+  for (let i = 0; i < 4; i++) [best[i], fresh[i]].forEach((p) => { if (p && !out.includes(p)) out.push(p); });
+  return out;
+}
 
 const ICONS = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>',
@@ -26,6 +35,7 @@ const ICONS = {
   track: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   shield: '<path d="M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   page: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M7 13h6M7 16h4"/>',
+  play: '<path d="M8 5v14l11-7z"/>', pause: '<path d="M9 5v14M15 5v14"/>',
   staff: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
 };
 const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;

@@ -1,6 +1,6 @@
 // شاشات العميل
 const Customer = (() => {
-  const ui = { cat: 'all', q: '', qty: 1, note: '', pid: '', bq: '', track: null, trackErr: '' };
+  const ui = { cat: 'all', q: '', qty: 1, note: '', pid: '', slide: 0, still: false, bq: '', track: null, trackErr: '' };
   const cartCount = () => Store.lines().reduce((a, l) => a + (byKilo(l.p) ? 1 : l.qty), 0);
   const visible = () => Store.db.products;
   const cats = () => CATS.filter((c) => visible().some((p) => p.cat === c.id));
@@ -10,7 +10,7 @@ const Customer = (() => {
   function card(p) {
     const cake = Store.branchOnly(p);
     return `<article class="prod${p.on ? '' : ' sold'}">
-      <a class="pic" href="#product-${esc(p.id)}" tabindex="-1" aria-hidden="true"><img src="${photo(p)}" alt="" loading="lazy">${!p.on ? '<span class="tag">خلص النهارده</span>' : p.cut ? `<span class="tag red">خصم ${p.cut}%</span>` : p.badge ? `<span class="tag red">${esc(p.badge)}</span>` : ''}</a>
+      <a class="pic" href="#product-${esc(p.id)}" tabindex="-1" aria-hidden="true"><img src="${photo(p)}" alt="" loading="lazy">${!p.on ? '<span class="tag">خلص النهارده</span>' : p.cut ? `<span class="tag red">خصم ${p.cut}%</span>` : p.badge ? `<span class="tag red">${esc(p.badge)}</span>` : p.fresh ? '<span class="tag goldbg">جديد</span>' : ''}</a>
       <div class="body"><h3><a href="#product-${esc(p.id)}">${esc(p.name)}</a></h3><span class="soft">${esc(p.unit)}</span>
       <div class="foot">${cake
         ? `${priceTag(p)}<a class="btn sm" href="#book-${esc(p.id)}">الحجز من الفرع</a>`
@@ -35,14 +35,50 @@ const Customer = (() => {
 
   const active = () => Store.mine().filter((o) => !['done', 'cancelled'].includes(o.status));
 
+  // بانر الصور في أول الرئيسية
+  function slider() {
+    const b = Store.db.banner, all = slideItems().map((p) => ({ pic: photo(p), tag: p.best ? 'الأكثر مبيعًا' : 'جديد', cls: p.best ? 'goldbg' : 'red', title: esc(p.name), extra: `<span class="cost">${p.cut ? `<s>${money(p.price)}</s> ` : ''}<b>${money(p.now)}</b> <small>${esc(p.unit)}</small></span>`, go: Store.branchOnly(p) ? `<a class="btn on-red" href="#book-${esc(p.id)}">الحجز من الفرع</a>` : `<a class="btn on-red" href="#product-${esc(p.id)}">اطلبه</a>` }));
+    if (b.on) all.unshift({ pic: b.cat === 'gateau' ? 'img/hero.jpg' : img((CATS.find((c) => c.id === b.cat) || CATS[1]).img), tag: esc(b.tag), cls: 'goldbg', title: esc(b.title), extra: '', go: `<button class="btn on-red" data-act="cat" data-id="${esc(b.cat)}">${b.cat === 'cake' ? 'شوف التورت' : 'شوف القسم'}</button>` });
+    if (!all.length) return '';
+    const many = all.length > 1; ui.slide = Math.min(ui.slide, all.length - 1);
+    return `<section class="slider${many ? '' : ' one'}" aria-roledescription="carousel" aria-label="العروض والأكثر مبيعًا والجديد"><div class="reel" id="reel">${all.map((s, i) => `<article class="hero" role="group" aria-roledescription="slide" aria-label="${i + 1} من ${all.length}"><div class="shot"><img src="${s.pic}" alt="" ${i > 1 ? 'loading="lazy"' : ''}>${s.tag ? `<span class="tag ${s.cls}">${s.tag}</span>` : ''}</div><div class="txt"><h2>${s.title}</h2><div class="act">${s.extra}${s.go}</div></div></article>`).join('')}</div>
+      ${many ? `<div class="dots"><button class="hold" data-act="hold" aria-label="${ui.still ? 'شغّل حركة البانر' : 'وقّف حركة البانر'}">${icon(ui.still ? 'play' : 'pause')}</button>${all.map((s, i) => `<button class="dot" data-act="slide" data-d="${i}" aria-label="الصورة ${i + 1}"${i === ui.slide ? ' aria-current="true"' : ''}></button>`).join('')}</div>` : ''}</section>`;
+  }
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  function goTo(i, jump) {
+    const reel = $('#reel'); if (!reel || !reel.children[i]) return;
+    const a = reel.getBoundingClientRect(), s = reel.children[i].getBoundingClientRect();
+    reel.scrollBy({ left: s.left + s.width / 2 - a.left - a.width / 2, behavior: jump || calm.matches ? 'instant' : 'smooth' });
+  }
+  // بعد كل رسم للشاشة: نرجّع البانر لنفس الصورة، ونتابع السحب بالإيد
+  function after(route) {
+    const reel = route === 'home' && $('#reel'); if (!reel) return;
+    if (ui.slide) goTo(ui.slide, true);
+    reel.addEventListener('scroll', () => {
+      const a = reel.getBoundingClientRect(), mid = a.left + a.width / 2; let at = 0, gap = Infinity;
+      [...reel.children].forEach((c, i) => { const s = c.getBoundingClientRect(), d = Math.abs(s.left + s.width / 2 - mid); if (d < gap) { gap = d; at = i; } });
+      if (at === ui.slide) return; ui.slide = at;
+      document.querySelectorAll('.dot').forEach((d, i) => { if (i === at) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
+    }, { passive: true });
+    reel.addEventListener('pointerdown', () => { touched = Date.now(); });
+  }
+  let touched = 0;
+  setInterval(() => {
+    const box = $('.slider:not(.one)');
+    if (!box || ui.still || calm.matches || document.hidden || Date.now() - touched < 10000 || box.matches(':hover') || box.contains(document.activeElement) || box.getBoundingClientRect().bottom < 0) return;
+    goTo((ui.slide + 1) % $('#reel').children.length);
+  }, 5000);
+  const shelf = (title, items) => (items.length ? `<section class="stack"><div class="between"><h2>${title}</h2><button class="btn plain sm" data-act="cat" data-id="all">كل المنيو</button></div><div class="grid">${items.slice(0, 8).map(card).join('')}</div></section>` : '');
+
   const views = {
     home() {
-      const b = Store.db.banner, best = visible().filter((p) => p.best && p.on), live = active()[0];
+      const live = active()[0], top = slider();
       return `<div class="wrap gap">
-        ${b.on ? `<section class="hero"><div class="txt"><span class="tag goldbg">${esc(b.tag)}</span><h1>${esc(b.title)}</h1><button class="btn on-red" data-act="cat" data-id="${esc(b.cat)}">${b.cat === 'cake' ? 'شوف التورت' : 'اطلب دلوقتي'}</button></div><img src="img/hero.jpg" alt="جاتوه ميلكي وجاتوه لباني"></section>` : '<h1>أهلًا بيك في محطة الحلويات</h1>'}
+        ${top ? '<h1 class="sr">الحلواني خالد عمر</h1>' + top : '<h1>أهلًا بيك في محطة الحلويات</h1>'}
         ${live ? `<a class="live" href="#track">${icon('track')}<span class="grow"><b>طلبك رقم ${live.id}</b><br><span class="soft">${STATUS[live.status]}</span></span><span class="gold">تابعه</span></a>` : ''}
         <section class="stack"><h2>الأقسام</h2><div class="cats">${cats().map((c) => `<a href="#menu" data-act="cat" data-id="${c.id}"><img src="${img(c.img)}" alt="">${c.name}</a>`).join('')}</div></section>
-        ${best.length ? `<section class="stack"><div class="between"><h2>الأكثر طلبًا</h2><button class="btn plain sm" data-act="cat" data-id="all">الكل</button></div><div class="grid">${best.map(card).join('')}</div></section>` : ''}
+        ${shelf('الأكثر مبيعًا', starred('best'))}
+        ${shelf('وصل جديد', starred('fresh'))}
         <a class="cafe" ${cats().some((c) => c.id === "cafe") ? `href="#menu" data-act="cat" data-id="cafe"` : `href="#branches"`}><img src="img/cappuccino.jpg" alt=""><span class="grow"><span class="tag red">جديد</span><h2>خالد كافيه</h2><span>حاليًا في فرع الكيلو 21 بجانب زورو كافيه</span></span></a>
         <div class="links"><a class="card" href="#track">${icon('track')}تتبع طلبك</a><a class="card" href="#channels">${icon('shield')}قنواتنا الرسمية</a></div>
       </div>`;
@@ -153,6 +189,8 @@ const Customer = (() => {
   const saveDraft = () => { const f = $('#checkout'); if (!f) return; ['name', 'phone', 'zone', 'address', 'branch'].forEach((k) => { if (f.elements[k]) Store.cart.draft[k] = f.elements[k].value; }); Store.saveCart(); };
   const acts = {
     cat(el) { ui.cat = el.dataset.id; ui.q = ''; if (location.hash === '#menu') App.render(); else location.hash = 'menu'; },
+    slide(el) { touched = Date.now(); goTo(Number(el.dataset.d)); },
+    hold(el) { ui.still = !ui.still; el.innerHTML = icon(ui.still ? 'play' : 'pause'); el.setAttribute('aria-label', ui.still ? 'شغّل حركة البانر' : 'وقّف حركة البانر'); },
     filter(el) { ui.cat = el.dataset.id; document.querySelectorAll('[data-act=filter]').forEach((b) => b.setAttribute('aria-pressed', b === el)); $('#results').innerHTML = results(); },
     clear() { ui.q = ''; ui.cat = 'all'; App.render(); },
     add(el) { addTo(el.dataset.id, 1); App.chrome(); },
@@ -193,5 +231,5 @@ const Customer = (() => {
       ui.track = null; ui.trackErr = ''; location.hash = 'done-' + o.id;
     }
   }
-  return { views, top, bottom, acts, input, submit };
+  return { views, top, bottom, acts, input, submit, after };
 })();
