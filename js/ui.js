@@ -1,0 +1,49 @@
+// أدوات مشتركة بين شاشات العميل والموظفين
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => `${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} ج.م`;
+// أرقام عربية (٠-٩) تتحول لإنجليزية قبل أي فحص
+const latin = (s) => String(s || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.');
+const cleanPhone = (s) => { let p = latin(s).replace(/\D/g, ''); if (p.startsWith('0020')) p = p.slice(3); else if (p.startsWith('20') && p.length === 12) p = p.slice(1); return p; };
+const okPhone = (p) => /^01[0125]\d{8}$/.test(p);
+const time = (t) => new Date(t).toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
+const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'دلوقتي' : m < 60 ? `من ${m} دقيقة` : m < 1440 ? `من ${Math.floor(m / 60)} س${m % 60 ? ` و${m % 60} د` : ''}` : `من ${Math.floor(m / 1440)} يوم`; };
+const img = (name) => `img/${/^[\w-]+$/.test(name) ? name : 'milky'}.jpg`;
+const photo = (p) => img(PRODUCTS.some((x) => x.id === p.id) ? p.id : (CATS.find((c) => c.id === p.cat) || CATS[1]).img);
+
+const ICONS = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>',
+  menu: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  cart: '<path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
+  pin: '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z"/><circle cx="12" cy="9" r="2.5"/>',
+  phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"/>',
+  back: '<path d="m9 18 6-6-6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M20 6 9 17l-5-5"/>',
+  track: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  shield: '<path d="M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+  page: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M7 13h6M7 16h4"/>',
+  staff: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+};
+const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+const statusTag = (o) => `<span class="tag ${o.status === 'new' ? 'red' : o.status === 'cancelled' ? 'off' : o.status === 'done' ? '' : 'goldbg'}">${STATUS[o.status]}</span>`;
+const itemList = (o) => `<ul>${o.items.map((i) => `<li><b>${i.qty}×</b><span>${esc(i.name)}${i.note ? `<br><small>ملاحظة: ${esc(i.note)}</small>` : ''}</span></li>`).join('')}</ul>`;
+const branchName = (id) => { const b = Store.branch(id); return b ? (b.name.startsWith('فرع') ? b.name : `فرع ${b.name}`) : ''; };
+const openBranches = () => BRANCHES.filter((b) => !Store.db.closed.includes(b.id));
+const branchOptions = (sel, first) => `<option value="">${first}</option>` + openBranches().map((b) => `<option value="${b.id}"${b.id === sel ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
+// بيحط رسالة الخطأ تحت الحقل ويوقف عند أول واحد غلط
+function check(form, rules) {
+  let first = null;
+  rules.forEach(([name, bad, msg]) => {
+    const el = form.elements[name], e = $(`[data-err="${name}"]`, form);
+    if (e) e.textContent = bad ? msg : '';
+    if (el && el.setAttribute) el.setAttribute('aria-invalid', bad ? 'true' : 'false');
+    if (bad && !first) first = el && el.focus ? el : e;
+  });
+  if (first) { if (first.focus && first.name) first.focus(); else first.scrollIntoView({ block: 'center' }); }
+  return !first;
+}
