@@ -6,6 +6,8 @@ const money = (n) => `${Number(n).toLocaleString('en-US', { maximumFractionDigit
 const latin = (s) => String(s || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.');
 const cleanPhone = (s) => { let p = latin(s).replace(/\D/g, ''); if (p.startsWith('0020')) p = p.slice(3); else if (p.startsWith('20') && p.length === 12) p = p.slice(1); return p; };
 const okPhone = (p) => /^01[0125]\d{8}$/.test(p);
+// السعر الأصلي مشطوب وجنبه سعر اليوم. الحساب نفسه في القاعدة (discount_of)
+const priceTag = (p) => (p.cut ? `<span class="price"><s class="was"><span class="sr">بدل </span>${money(p.price)}</s> ${money(p.now)}</span>` : `<span class="price">${money(p.price)}</span>`);
 const time = (t) => new Date(t).toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
 const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'دلوقتي' : m < 60 ? `من ${m} دقيقة` : m < 1440 ? `من ${Math.floor(m / 60)} س${m % 60 ? ` و${m % 60} د` : ''}` : `من ${Math.floor(m / 1440)} يوم`; };
 const img = (name) => `img/${/^[\w-]+$/.test(name) ? name : 'milky'}.jpg`;

@@ -2,7 +2,7 @@
 // المفتاح ده عام ومصمم يظهر في المتصفح. الحماية الفعلية في صلاحيات القاعدة (db/001_schema.sql).
 const Store = (() => {
   const URL_ = 'https://iajdywnpebbiayenbnmm.supabase.co', KEY = 'sb_publishable_zn5H7M8u7h8aFgqnGdkUdw_pGybm9dd';
-  const CART = 'ko-cart-v2', MENU = 'ko-menu-v1', DOMAIN = '@staff.khaledomar.invalid';
+  const CART = 'ko-cart-v2', MENU = 'ko-menu-v2', DOMAIN = '@staff.khaledomar.invalid';
   // لو الشبكة علّقت النداء بنقطعه ونعيده. الإعادة للقراءة، وللطلبات اللي ليها مفتاح بيمنع التكرار بس.
   const SAFE = /\/rpc\/(place_order|phone_order|track_order|admin_stats)$/;
   async function steady(url, opt = {}) {
@@ -14,7 +14,7 @@ const Store = (() => {
   }
   const sb = supabase.createClient(URL_, KEY, { global: { fetch: steady } });
   const subs = new Set(), emit = (src) => subs.forEach((f) => f(src));
-  const db = { fee: 0, samplePrices: true, accepting: false, banner: { on: false }, products: [], closed: [], out: {}, orders: [] };
+  const db = { fee: 0, samplePrices: true, accepting: false, banner: { on: false }, discount: { on: false, all: 0, cats: {}, until: null }, products: [], closed: [], out: {}, orders: [] };
   const state = { ready: false, me: null, staff: [], stats: {}, tracked: {} };
   let cart, channel, seen = '';
   const readCart = () => { try { cart = JSON.parse(localStorage.getItem(CART)); } catch (e) { cart = null; } if (!cart) cart = { lines: {}, notes: {}, draft: {}, mine: [] }; };
@@ -33,7 +33,7 @@ const Store = (() => {
     const got = await Promise.any([first, second]); clearTimeout(timer);
     const { settings: s, products: p, closed, out: o } = got, out = {};
     o.forEach((x) => { (out[x.branch_id] = out[x.branch_id] || []).push(x.product_id); });
-    const next = { fee: Number(s.fee), samplePrices: s.sample_prices, accepting: s.accepting, banner: s.banner, products: p.map(({ active, sort, ...x }) => ({ ...x, price: Number(x.price), on: active })), closed, out };
+    const next = { fee: Number(s.fee), samplePrices: s.sample_prices, accepting: s.accepting, banner: s.banner, discount: s.discount, products: p.map(({ active, sort, ...x }) => ({ ...x, price: Number(x.price), now: Number(x.now), on: active })), closed, out };
     const changed = Object.keys(next).some((k) => JSON.stringify(next[k]) !== JSON.stringify(db[k]));
     Object.assign(db, next); try { localStorage.setItem(MENU, JSON.stringify(next)); } catch (e) { /* عادي */ } return changed;
   }

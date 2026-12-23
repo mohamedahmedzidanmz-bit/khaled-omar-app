@@ -22,7 +22,7 @@ const App = (() => {
     let caret = null; try { caret = a && a.selectionStart; } catch (e) { /* أنواع حقول مالهاش مؤشر */ }
     pending = false;
     // اللي اتكتب في الفورم ولسه ماتحفظش مايضيعش مع التحديث
-    const dirty = keep === true ? [...document.querySelectorAll('#newp [id],#banner [id],#fee [id],#track [id],#login [id],#newstaff [id],#setup [id]')].filter((f) => (f.type === 'checkbox' ? f.checked !== f.defaultChecked : f.tagName === 'SELECT' ? true : f.value !== f.defaultValue)).map((f) => [f.id, f.type === 'checkbox' ? 'checked' : 'value', f.type === 'checkbox' ? f.checked : f.value]) : [];
+    const dirty = keep === true ? [...document.querySelectorAll('#newp [id],#banner [id],#discount [id],#fee [id],#track [id],#login [id],#newstaff [id],#setup [id]')].filter((f) => (f.type === 'checkbox' ? f.checked !== f.defaultChecked : f.tagName === 'SELECT' ? true : f.value !== f.defaultValue)).map((f) => [f.id, f.type === 'checkbox' ? 'checked' : 'value', f.type === 'checkbox' ? f.checked : f.value]) : [];
     $('#view').innerHTML = w.area.views[w.route](w.arg);
     dirty.forEach(([i, k, v]) => { const f = document.getElementById(i); if (f) f[k] = v; });
     chrome();

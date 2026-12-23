@@ -9,11 +9,11 @@ const Customer = (() => {
   function card(p) {
     const cake = Store.branchOnly(p);
     return `<article class="prod${p.on ? '' : ' sold'}">
-      <a class="pic" href="#product-${esc(p.id)}" tabindex="-1" aria-hidden="true"><img src="${photo(p)}" alt="" loading="lazy">${!p.on ? '<span class="tag">خلص النهارده</span>' : p.badge ? `<span class="tag red">${esc(p.badge)}</span>` : ''}</a>
+      <a class="pic" href="#product-${esc(p.id)}" tabindex="-1" aria-hidden="true"><img src="${photo(p)}" alt="" loading="lazy">${!p.on ? '<span class="tag">خلص النهارده</span>' : p.cut ? `<span class="tag red">خصم ${p.cut}%</span>` : p.badge ? `<span class="tag red">${esc(p.badge)}</span>` : ''}</a>
       <div class="body"><h3><a href="#product-${esc(p.id)}">${esc(p.name)}</a></h3><span class="soft">${esc(p.unit)}</span>
       <div class="foot">${cake
-        ? `<span class="price">${money(p.price)}</span><a class="btn sm" href="#book-${esc(p.id)}">الحجز من الفرع</a>`
-        : `<div class="between"><span class="price">${money(p.price)}</span><button class="icon-btn" data-act="add" data-id="${esc(p.id)}" ${p.on ? '' : 'disabled'} aria-label="أضف ${esc(p.name)} للسلة">${icon('plus')}</button></div>`}</div></div></article>`;
+        ? `${priceTag(p)}<a class="btn sm" href="#book-${esc(p.id)}">الحجز من الفرع</a>`
+        : `<div class="between">${priceTag(p)}<button class="icon-btn" data-act="add" data-id="${esc(p.id)}" ${p.on ? '' : 'disabled'} aria-label="أضف ${esc(p.name)} للسلة">${icon('plus')}</button></div>`}</div></div></article>`;
   }
 
   function top(route) {
@@ -59,7 +59,7 @@ const Customer = (() => {
       const cake = Store.branchOnly(p), cat = CATS.find((c) => c.id === p.cat);
       return `<div class="wrap stack"><a class="icon-btn light" href="#menu" aria-label="رجوع للمنيو">${icon('back')}</a>
         <div class="pd"><img src="${photo(p)}" alt="${esc(p.name)}"><div class="stack">
-          <span class="gold">${cat ? cat.name : ''}</span><h1>${esc(p.name)}</h1><p class="soft">${esc(p.unit)}</p><div class="price" style="font-size:28px">${money(p.price)}</div>
+          <span class="gold">${cat ? cat.name : ''}</span><h1>${esc(p.name)}</h1><p class="soft">${esc(p.unit)}</p><div style="font-size:28px">${priceTag(p)}</div>${p.cut ? `<span class="tag red" style="justify-self:start">خصم اليوم ${p.cut}%</span>` : ""}
           ${cake ? `<div class="note">التورت بتتحجز من الفرع نفسه، عشان تختار المقاس والكتابة وميعاد الاستلام مع زمايلنا هناك.</div>`
             : `<div class="between card"><b>الكمية</b><span class="qty"><button data-act="qty" data-d="1" aria-label="زوّد">+</button><b id="qty" aria-live="polite">${ui.qty}</b><button data-act="qty" data-d="-1" aria-label="قلّل">−</button></span></div>
             <label class="f" for="pnote">ملاحظات على الطلب<textarea id="pnote" rows="2" maxlength="200" placeholder="مثلًا: تغليف هدية">${esc(ui.note)}</textarea></label>`}
@@ -71,7 +71,7 @@ const Customer = (() => {
       if (!p || !Store.branchOnly(p)) return missing('الصنف ده مش من أصناف الحجز');
       return `<div class="wrap stack">${titleBar('الحجز من الفرع', '', '#product-' + esc(p.id))}
         <div class="split stack"><div class="stack"><h2>اختار أقرب فرع ليك</h2><label class="f" for="bq">ابحث باسم الفرع<input id="bq" type="search" value="${esc(ui.bq)}" placeholder="مثلًا: سموحة" autocomplete="off"></label><div id="blist" class="stack">${branchList()}</div></div>
-        <aside class="stack" style="order:-1"><div class="section stack"><img src="${photo(p)}" alt="" style="border-radius:24px;aspect-ratio:1.6;object-fit:cover;width:100%"><div class="between"><h3>${esc(p.name)}</h3><span class="price">${money(p.price)}</span></div>
+        <aside class="stack" style="order:-1"><div class="section stack"><img src="${photo(p)}" alt="" style="border-radius:24px;aspect-ratio:1.6;object-fit:cover;width:100%"><div class="between"><h3>${esc(p.name)}</h3>${priceTag(p)}</div>
           <p>روح للفرع اللي يناسبك، واختار المقاس والكتابة وميعاد الاستلام. الحجز والدفع المقدم جوه الفرع بس.</p>
           <a class="btn line" href="tel:${HOTLINE}">${icon('phone')}اسأل الأول على <span class="en" dir="ltr">${HOTLINE}</span></a></div>
           <p class="note">مابنطلبش أي تحويل فلوس لحجز تورتة. لو حد طلب منك كده، يبقى مش إحنا. <a href="#channels" style="color:var(--red);font-weight:700">قنواتنا الرسمية</a></p></aside></div></div>`;
@@ -80,7 +80,7 @@ const Customer = (() => {
       const ls = Store.lines(), n = cartCount();
       if (!n) return `<div class="wrap">${titleBar('السلة')}<div class="empty">${icon('cart')}<h2>السلة فاضية</h2><p class="soft">اختار من المنيو وحلّي يومك</p><a class="btn" href="#menu">افتح المنيو</a></div></div>`;
       return `<div class="wrap stack">${titleBar('السلة', `${n} ${n > 10 || n < 3 ? 'قطعة' : 'قطع'} في السلة`)}
-        <div class="split stack"><div class="stack">${ls.map(({ p, qty, note }) => `<div class="card line-item"><img src="${photo(p)}" alt=""><div><h3>${esc(p.name)}</h3><span class="soft">${money(p.price)}، ${esc(p.unit)}</span>${note ? `<br><span class="gold">${esc(note)}</span>` : ''}</div>
+        <div class="split stack"><div class="stack">${ls.map(({ p, qty, note }) => `<div class="card line-item"><img src="${photo(p)}" alt=""><div><h3>${esc(p.name)}</h3><span class="soft">${p.cut ? `<s>${money(p.price)}</s> ` : ""}${money(p.now)}، ${esc(p.unit)}</span>${note ? `<br><span class="gold">${esc(note)}</span>` : ''}</div>
           <span class="qty"><button data-act="line" data-id="${esc(p.id)}" data-d="1" aria-label="زوّد ${esc(p.name)}">+</button><b>${qty}</b><button data-act="line" data-id="${esc(p.id)}" data-d="-1" aria-label="قلّل ${esc(p.name)}">−</button></span></div>`).join('')}</div>
         <aside class="stack">${summary('delivery', true)}<a class="btn big" href="#checkout">كمّل الطلب</a></aside></div></div>`;
     },
@@ -138,8 +138,8 @@ const Customer = (() => {
     return bs.map((b) => { const shut = Store.db.closed.includes(b.id); return `<div class="card row"><span style="color:var(--red)">${icon('pin')}</span><div class="grow"><h3>${esc(b.name)}</h3>${b.hint ? `<span class="soft">${b.hint}</span><br>` : ''}${b.cafe ? '<span class="tag goldbg">فيه خالد كافيه</span>' : ''}${shut ? '<span class="tag off">مش بيستقبل طلبات دلوقتي</span>' : ''}${b.at ? '' : `<span class="soft">للعنوان كلمنا على ${HOTLINE}</span>`}</div>${b.at ? `<a class="btn line sm" href="https://www.google.com/maps?q=${b.at.join(',')}" target="_blank" rel="noopener" aria-label="موقع فرع ${esc(b.name)} على الخريطة">الموقع</a>` : `<a class="icon-btn" href="tel:${HOTLINE}" aria-label="اتصل بـ${HOTLINE}">${icon('phone')}</a>`}</div>`; }).join('');
   }
   function summary(mode, inCart) {
-    const sub = Store.lines().reduce((a, l) => a + l.p.price * l.qty, 0), fee = mode === 'delivery' ? Store.db.fee : 0;
-    return `<div class="sum"><div class="between"><span>المنتجات</span><b>${money(sub)}</b></div><div class="between"><span>${inCart ? 'التوصيل (لو طلبت للبيت)' : 'التوصيل'}</span><b>${fee ? money(fee) : 'مفيش'}</b></div><div class="between t"><span>الإجمالي</span><span>${money(inCart ? sub : sub + fee)}</span></div>${inCart ? '<span class="soft">من غير التوصيل</span>' : ''}</div>`;
+    const sub = Store.lines().reduce((a, l) => a + l.p.now * l.qty, 0), saved = Store.lines().reduce((a, l) => a + (l.p.price - l.p.now) * l.qty, 0), fee = mode === 'delivery' ? Store.db.fee : 0;
+    return `<div class="sum"><div class="between"><span>المنتجات</span><b>${money(sub)}</b></div>${saved > 0 ? `<div class="between gold"><span>وفّرت من خصم اليوم</span><b>${money(saved)}</b></div>` : ""}<div class="between"><span>${inCart ? 'التوصيل (لو طلبت للبيت)' : 'التوصيل'}</span><b>${fee ? money(fee) : 'مفيش'}</b></div><div class="between t"><span>الإجمالي</span><span>${money(inCart ? sub : sub + fee)}</span></div>${inCart ? '<span class="soft">من غير التوصيل</span>' : ''}</div>`;
   }
   function orderTrack(o) {
     const flow = FLOW[o.mode], at = flow.indexOf(o.status), stamp = (s) => { const l = o.log.find((x) => x.s === s); return l ? `<span class="soft">${time(l.t)}</span>` : ''; };
@@ -186,7 +186,7 @@ const Customer = (() => {
         mode === 'delivery' ? ['address', (d.address || '').trim().length < 8, 'اكتب العنوان بالتفصيل عشان نوصلك'] : ['branch', !d.branch || shut || gone.length > 0, gone.length ? `خلص النهارده في الفرع ده: ${gone.join('، ')}. اختار فرع تاني أو شيله من السلة.` : 'اختار الفرع اللي هتستلم منه']]);
       if (!ok || !ls.length) return;
       const btn = $('.btn.big', f); btn.disabled = true; btn.textContent = 'بنبعت الطلب…';
-      const o = await Store.place({ mode, name: d.name.trim(), phone, address: (d.address || '').trim(), branch: d.branch, items: ls.map((l) => ({ id: l.p.id, qty: l.qty, note: l.note })) });
+      const o = await Store.place({ sub: String(Math.round(ls.reduce((a, l) => a + l.p.now * l.qty, 0) * 100) / 100), mode, name: d.name.trim(), phone, address: (d.address || '').trim(), branch: d.branch, items: ls.map((l) => ({ id: l.p.id, qty: l.qty, note: l.note })) });
       if (!o) { App.render(true); return; }
       const c = Store.cart; c.lines = {}; c.notes = {}; Store.saveCart();
       ui.track = null; ui.trackErr = ''; location.hash = 'done-' + o.id;

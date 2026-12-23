@@ -42,7 +42,7 @@ const Staff = (() => {
   }
   function poForm() {
     const p = ui.po, ps = Store.db.products.filter((x) => x.on && !Store.branchOnly(x));
-    const sub = Object.keys(p.lines).reduce((a, id) => a + (Store.product(id) || { price: 0 }).price * p.lines[id], 0), fee = p.mode === 'delivery' ? Store.db.fee : 0;
+    const sub = Object.keys(p.lines).reduce((a, id) => a + (Store.product(id) || { now: 0 }).now * p.lines[id], 0), fee = p.mode === 'delivery' ? Store.db.fee : 0;
     return `<form id="po" class="section stack" novalidate><div class="between"><h2>طلب من التليفون</h2><button type="button" class="btn plain sm" data-act="poClose">إقفل</button></div>
       <div class="half stack"><div class="stack"><div class="pick2"><button type="button" class="opt" data-act="poMode" data-id="delivery" aria-pressed="${p.mode === 'delivery'}">توصيل</button><button type="button" class="opt" data-act="poMode" data-id="pickup" aria-pressed="${p.mode === 'pickup'}">استلام</button></div>
         <label class="f">اسم العميل<input name="name" id="po-name" maxlength="60" value="${esc(p.name)}"><span class="err" data-err="name"></span></label>
@@ -50,7 +50,7 @@ const Staff = (() => {
         ${p.mode === 'delivery' ? `<label class="f">العنوان<textarea name="address" id="po-address" rows="2" maxlength="300">${esc(p.address)}</textarea><span class="err" data-err="address"></span></label>` : ''}
         <label class="f">${p.mode === 'delivery' ? 'الفرع اللي هيجهّز' : 'فرع الاستلام'}<select name="branch" id="po-branch">${branchOptions(p.branch, 'اختار الفرع')}</select><span class="err" data-err="branch"></span></label>
         <label class="f">ملاحظات<input name="note" id="po-note" maxlength="200" value="${esc(p.note)}"></label></div>
-      <div class="stack"><h3>الأصناف</h3><span class="err" data-err="items"></span>${ps.map((x) => `<div class="between"><span>${esc(x.name)} <span class="soft">${money(x.price)}</span></span><span class="qty"><button type="button" data-act="poQty" data-id="${esc(x.id)}" data-d="1" aria-label="زوّد ${esc(x.name)}">+</button><b>${p.lines[x.id] || 0}</b><button type="button" data-act="poQty" data-id="${esc(x.id)}" data-d="-1" aria-label="قلّل ${esc(x.name)}">−</button></span></div>`).join('')}
+      <div class="stack"><h3>الأصناف</h3><span class="err" data-err="items"></span>${ps.map((x) => `<div class="between"><span>${esc(x.name)} <span class="soft">${x.cut ? `<s>${money(x.price)}</s> ` : ""}${money(x.now)}</span></span><span class="qty"><button type="button" data-act="poQty" data-id="${esc(x.id)}" data-d="1" aria-label="زوّد ${esc(x.name)}">+</button><b>${p.lines[x.id] || 0}</b><button type="button" data-act="poQty" data-id="${esc(x.id)}" data-d="-1" aria-label="قلّل ${esc(x.name)}">−</button></span></div>`).join('')}
         <p class="note">التورت بتتحجز من الفرع. وجّه العميل لأقرب فرع ليه.</p><div class="sum"><div class="between t" style="border:0;padding:0"><span>الإجمالي</span><span>${money(sub ? sub + fee : 0)}</span></div></div><button class="btn big">سجّل الطلب</button></div></div></form>`;
   }
 
@@ -78,7 +78,7 @@ const Staff = (() => {
     menu() {
       return `${Store.db.samplePrices ? '<div class="note between wrapx"><span>الأسعار الحالية تجريبية. عدّلها بالأسعار الفعلية وبعدها دوس «راجعت الأسعار».</span><button class="btn sm" data-act="pricesOk">راجعت الأسعار</button></div>' : ''}
         <section class="section"><h2>الأصناف</h2>${Store.db.products.map((p) => `<div class="prow"><img src="${photo(p)}" alt=""><div><h3>${esc(p.name)}</h3><span class="soft">${esc((CATS.find((c) => c.id === p.cat) || {}).name)}، ${esc(p.unit)}${Store.branchOnly(p) ? '، حجز من الفرع' : ''}</span></div>
-          <div class="ctl"><label>السعر<input type="text" inputmode="decimal" dir="ltr" id="pr-${esc(p.id)}" data-price="${esc(p.id)}" value="${p.price}"></label><label><input type="checkbox" id="on-${esc(p.id)}" data-flag="on" data-id="${esc(p.id)}" ${p.on ? 'checked' : ''}>متاح</label><label><input type="checkbox" id="be-${esc(p.id)}" data-flag="best" data-id="${esc(p.id)}" ${p.best ? 'checked' : ''}>الأكثر طلبًا</label></div></div>`).join('')}</section>
+          <div class="ctl"><label>السعر<input type="text" inputmode="decimal" dir="ltr" id="pr-${esc(p.id)}" data-price="${esc(p.id)}" value="${p.price}"></label><label>خصم %<input type="text" inputmode="numeric" dir="ltr" id="of-${esc(p.id)}" data-cut="${esc(p.id)}" value="${p.off ?? ""}" placeholder="زي القسم"></label><label><input type="checkbox" id="on-${esc(p.id)}" data-flag="on" data-id="${esc(p.id)}" ${p.on ? 'checked' : ''}>متاح</label><label><input type="checkbox" id="be-${esc(p.id)}" data-flag="best" data-id="${esc(p.id)}" ${p.best ? 'checked' : ''}>الأكثر طلبًا</label></div></div>`).join('')}</section>
         <form id="newp" class="section stack" novalidate><h2>صنف جديد</h2><div class="half stack"><label class="f">الاسم<input name="name" id="np-name" maxlength="60"><span class="err" data-err="name"></span></label><label class="f">القسم<select name="cat" id="np-cat">${CATS.map((c) => `<option value="${c.id}">${c.name}</option>`).join('')}</select></label><label class="f">الوحدة<input name="unit" id="np-unit" maxlength="30" placeholder="بالكيلو، بالقطعة"><span class="err" data-err="unit"></span></label><label class="f">السعر<input name="price" id="np-price" inputmode="decimal" dir="ltr" style="text-align:right"><span class="err" data-err="price"></span></label></div><p class="soft">الصنف الجديد بيظهر بصورة القسم لحد ما تتضاف صورته.</p><button class="btn">ضيف الصنف</button></form>`;
     },
     branches() {
@@ -87,8 +87,13 @@ const Staff = (() => {
         <form id="fee" class="section stack" novalidate><h2>رسوم التوصيل</h2><label class="f">المبلغ بالجنيه<input name="fee" id="fee-v" inputmode="decimal" dir="ltr" style="text-align:right" value="${Store.db.fee}"><span class="err" data-err="fee"></span></label><button class="btn">احفظ الرسوم</button></form>`;
     },
     offer() {
-      const b = Store.db.banner;
-      return `<form id="banner" class="section stack" novalidate><h2>بانر العرض في الرئيسية</h2><label class="row"><input type="checkbox" name="on" id="bn-on" ${b.on ? 'checked' : ''}><b>البانر ظاهر</b></label><label class="f">الكلمة الصغيرة<input name="tag" id="bn-tag" maxlength="30" value="${esc(b.tag)}"></label><label class="f">العنوان<input name="title" id="bn-title" maxlength="70" value="${esc(b.title)}"><span class="err" data-err="title"></span></label><label class="f">الزرار يفتح قسم<select name="cat" id="bn-cat">${CATS.map((c) => `<option value="${c.id}"${c.id === b.cat ? ' selected' : ''}>${c.name}</option>`).join('')}</select></label><button class="btn">احفظ البانر</button></form>`;;
+      const b = Store.db.banner, d = Store.db.discount, over = d.on && d.until && Date.parse(d.until) <= Date.now();
+      return `<form id="discount" class="section stack" novalidate><h2>خصم اليوم</h2>${over ? `<p class="note">الخصم اللي فات خلص وقته، والعملاء شايفين السعر الأصلي. لو عايز خصم جديد احفظ من تاني.</p>` : ""}<label class="row"><input type="checkbox" name="on" id="dc-on" ${d.on && !over ? "checked" : ""}><b>الخصم شغال</b></label>
+        <label class="f">النسبة على كل المنيو %<input name="all" id="dc-all" inputmode="numeric" dir="ltr" style="text-align:right" value="${d.all}"><span class="err" data-err="all"></span></label>
+        <h3>نسبة مختلفة لقسم</h3><p class="soft">سيب الخانة فاضية لو القسم ماشي على النسبة العامة، أو اكتب 0 لو مالوش خصم. ولصنف لوحده، من «المنيو والأسعار».</p>
+        <div class="half stack">${CATS.map((c) => `<label class="f">${c.name} %<input name="c-${c.id}" id="dc-${c.id}" inputmode="numeric" dir="ltr" style="text-align:right" value="${d.cats[c.id] ?? ""}"><span class="err" data-err="c-${c.id}"></span></label>`).join("")}</div>
+        <label class="f">الخصم يقف إمتى؟<select name="until" id="dc-until"><option value="day"${d.on && !d.until ? "" : " selected"}>لوحده، الساعة 12 بالليل</option><option value="off"${d.on && !d.until ? " selected" : ""}>لما أوقفه بنفسي</option></select></label><button class="btn">احفظ الخصم</button></form>
+        <form id="banner" class="section stack" novalidate><h2>بانر العرض في الرئيسية</h2><label class="row"><input type="checkbox" name="on" id="bn-on" ${b.on ? 'checked' : ''}><b>البانر ظاهر</b></label><label class="f">الكلمة الصغيرة<input name="tag" id="bn-tag" maxlength="30" value="${esc(b.tag)}"></label><label class="f">العنوان<input name="title" id="bn-title" maxlength="70" value="${esc(b.title)}"><span class="err" data-err="title"></span></label><label class="f">الزرار يفتح قسم<select name="cat" id="bn-cat">${CATS.map((c) => `<option value="${c.id}"${c.id === b.cat ? ' selected' : ''}>${c.name}</option>`).join('')}</select></label><button class="btn">احفظ البانر</button></form>`;;
     }
   };
 
@@ -115,7 +120,7 @@ const Staff = (() => {
         <div class="chips" role="group" aria-label="حالة الطلب">${tab('new', 'محتاج تأكيد', n((o) => o.status === 'new'))}${tab('live', 'شغّال', n((o) => LIVE.includes(o.status)))}${tab('end', 'خلص', n((o) => ['done', 'cancelled'].includes(o.status)))}</div><div id="cclist">${ccList()}</div></div>`;
     },
     admin() {
-      const t = [['overview', 'نظرة عامة'], ['menu', 'المنيو والأسعار'], ['branches', 'الفروع والتوصيل'], ['offer', 'بانر العرض'], ['staff', 'الموظفين']];
+      const t = [['overview', 'نظرة عامة'], ['menu', 'المنيو والأسعار'], ['branches', 'الفروع والتوصيل'], ['offer', 'الخصم والبانر'], ['staff', 'الموظفين']];
       return `<div class="wrap stack"><h1>الإدارة</h1><div class="menu stack"><aside><div class="chips" role="group" aria-label="أقسام الإدارة">${t.map(([id, n]) => `<button data-act="admin" data-id="${id}" aria-pressed="${ui.admin === id}">${n}</button>`).join('')}</div></aside><div class="gap">${adminViews[ui.admin]()}</div></div></div>`;
     }
   };
@@ -163,6 +168,7 @@ const Staff = (() => {
     async pricesOk() { if (await Store.setSettings({ sample_prices: false })) toast('تمام، الأسعار اتعلّم عليها إنها متراجعة'); }
   };
   const num = (v) => { const s = latin(v).trim(); return /^\d+(\.\d{1,2})?$/.test(s) ? Number(s) : NaN; };
+  const pct = (s) => /^\d{1,2}$/.test(s) && Number(s) <= 90;
   let finding;
   function input(e) {
     const t = e.target, d = t.dataset;
@@ -175,6 +181,7 @@ const Staff = (() => {
     if (t.id === 'accepting') Store.setSettings({ accepting: t.checked });
     if (d.open) Store.setClosed(d.open, !t.checked);
     if (d.flag) Store.setProduct(d.id, d.flag, t.checked);
+    if (d.cut) { const s = latin(t.value).trim(); if (s && !pct(s)) { toast('الخصم رقم من 0 لـ90'); t.value = Store.product(d.cut).off ?? ''; return; } Store.setProduct(d.cut, 'off', s ? Number(s) : null).then((ok) => ok && toast(s ? 'خصم الصنف اتحفظ' : 'الصنف ماشي على خصم القسم')); }
     if (d.price) { const v = num(t.value); if (!(v > 0)) { toast('السعر لازم يكون رقم أكبر من صفر'); t.value = Store.product(d.price).price; return; } Store.setProduct(d.price, 'price', v).then((ok) => ok && toast('السعر اتحفظ')); }
   }
   async function submit(f) {
@@ -214,6 +221,14 @@ const Staff = (() => {
       btn.disabled = true; if (!(await Store.addProduct(p))) return; const n = $('#newp'); if (n) n.reset(); toast(`${p.name} اتضاف للمنيو`);
     }
     if (f.id === 'fee') { const n = num(v('fee')); if (!check(f, [['fee', !(n >= 0), 'اكتب رقم، أو صفر لو مجاني']])) return; if (await Store.setSettings({ fee: n })) toast('الرسوم اتحفظت'); }
+    if (f.id === 'discount') {
+      const g = (n) => latin(v(n)), on = f.elements.on.checked, cats = {};
+      if (!check(f, [['all', !pct(g('all')), 'رقم من 0 لـ90'], ...CATS.map((c) => ['c-' + c.id, !!g('c-' + c.id) && !pct(g('c-' + c.id)), 'رقم من 0 لـ90'])])) return;
+      CATS.forEach((c) => { if (g('c-' + c.id)) cats[c.id] = Number(g('c-' + c.id)); });
+      const end = new Date(); end.setHours(24, 0, 0, 0); btn.disabled = true;
+      const ok = await Store.setSettings({ discount: { on, all: Number(g('all')), cats, until: on && v('until') === 'day' ? end.toISOString() : null } }); btn.disabled = false;
+      if (ok) toast(on ? 'الخصم اشتغل للعملاء' : 'الخصم وقف'); return;
+    }
     if (f.id === 'banner') { if (!check(f, [['title', f.elements.on.checked && !v('title'), 'اكتب عنوان البانر']])) return; if (await Store.setSettings({ banner: { on: f.elements.on.checked, tag: v('tag'), title: v('title'), cat: v('cat') } })) toast('البانر اتحدّث في الرئيسية'); }
   }
   return { views: gated, top, acts, input, submit };
