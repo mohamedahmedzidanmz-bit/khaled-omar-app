@@ -1,7 +1,7 @@
 // شاشات العميل
 const Customer = (() => {
   const ui = { cat: 'all', q: '', qty: 1, note: '', pid: '', bq: '', track: null, trackErr: '' };
-  const cartCount = () => Store.lines().reduce((a, l) => a + l.qty, 0);
+  const cartCount = () => Store.lines().reduce((a, l) => a + (byKilo(l.p) ? 1 : l.qty), 0);
   const visible = () => Store.db.products;
   const cats = () => CATS.filter((c) => visible().some((p) => p.cat === c.id));
 
@@ -62,7 +62,7 @@ const Customer = (() => {
         <div class="pd"><img src="${photo(p)}" alt="${esc(p.name)}"><div class="stack">
           <span class="gold">${cat ? cat.name : ''}</span><h1>${esc(p.name)}</h1><p class="soft">${esc(p.unit)}</p><div style="font-size:28px">${priceTag(p)}</div>${p.cut ? `<span class="tag red" style="justify-self:start">خصم اليوم ${p.cut}%</span>` : ""}
           ${cake ? `<div class="note">التورت بتتحجز من الفرع نفسه، عشان تختار المقاس والكتابة وميعاد الاستلام مع زمايلنا هناك.${p.grp === "التورت المقاسات" ? "<br>إضافة صورة 75 ج.م، وحشو مكسرات 100 ج.م، والاتنين من غير خصم." : ""}</div>`
-            : `<div class="between card"><b>الكمية</b><span class="qty"><button data-act="qty" data-d="1" aria-label="زوّد">+</button><b id="qty" aria-live="polite">${ui.qty}</b><button data-act="qty" data-d="-1" aria-label="قلّل">−</button></span></div>
+            : `<div class="between card"><b>${byKilo(p) ? "الكمية بالكيلو" : "الكمية"}</b><span class="qty"><button data-act="qty" data-d="1" aria-label="زوّد">+</button><b id="qty" aria-live="polite">${ui.qty}</b><button data-act="qty" data-d="-1" aria-label="قلّل">−</button></span></div>
             <label class="f" for="pnote">ملاحظات على الطلب<textarea id="pnote" rows="2" maxlength="200" placeholder="مثلًا: تغليف هدية">${esc(ui.note)}</textarea></label>`}
           <div class="buybar">${cake ? `<a class="btn big" href="#book-${esc(p.id)}">الحجز من الفرع</a>` : p.on ? `<button class="btn big" data-act="buy" data-id="${esc(p.id)}">أضف للسلة</button>` : '<button class="btn big" disabled>خلص النهارده</button>'}</div>
         </div></div></div>`;
@@ -156,15 +156,15 @@ const Customer = (() => {
     filter(el) { ui.cat = el.dataset.id; document.querySelectorAll('[data-act=filter]').forEach((b) => b.setAttribute('aria-pressed', b === el)); $('#results').innerHTML = results(); },
     clear() { ui.q = ''; ui.cat = 'all'; App.render(); },
     add(el) { addTo(el.dataset.id, 1); App.chrome(); },
-    qty(el) { ui.qty = Math.min(99, Math.max(1, ui.qty + Number(el.dataset.d))); $('#qty').textContent = ui.qty; },
+    qty(el) { const p = Store.product(ui.pid); ui.qty = Math.max(step(p), bump(p, ui.qty, el.dataset.d)); $('#qty').textContent = ui.qty; },
     buy(el) { const id = el.dataset.id; if (ui.note.trim()) Store.cart.notes[id] = ui.note.trim(); else delete Store.cart.notes[id]; addTo(id, ui.qty); ui.pid = ''; location.hash = 'menu'; },
-    line(el) { const c = Store.cart, id = el.dataset.id, n = Math.min(99, (c.lines[id] || 0) + Number(el.dataset.d)); if (n > 0) c.lines[id] = n; else { delete c.lines[id]; delete c.notes[id]; } Store.saveCart(); App.render(true); },
+    line(el) { const c = Store.cart, id = el.dataset.id, n = bump(Store.product(id), c.lines[id] || 0, el.dataset.d); if (n > 0) c.lines[id] = n; else { delete c.lines[id]; delete c.notes[id]; } Store.saveCart(); App.render(true); },
     mode(el) { saveDraft(); Store.cart.draft.mode = el.dataset.id; Store.saveCart(); App.render(true); },
     show(el) { const id = Number(el.dataset.id); ui.track = { id, phone: Store.cart.mine.find((m) => m.id === id).phone }; ui.trackErr = ''; App.render(true); scrollTo(0, 0); }
   };
   function addTo(id, n) {
     const p = Store.product(id); if (!p || !p.on || Store.branchOnly(p)) return;
-    Store.cart.lines[id] = Math.min(99, (Store.cart.lines[id] || 0) + n); Store.saveCart(); toast(`اتضاف ${p.name} للسلة`);
+    Store.cart.lines[id] = Math.min(99, (Store.cart.lines[id] || 0) + n); Store.saveCart(); toast(`اتضاف ${byKilo(p) ? qtyText(n, p.unit) + " " : ""}${p.name} للسلة`);
   }
   function input(e) {
     if (e.target.id === 'q') { ui.q = e.target.value; $('#results').innerHTML = results(); }

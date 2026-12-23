@@ -149,7 +149,7 @@ const Store = (() => {
     db, get cart() { return cart; }, get ready() { return state.ready; }, get me() { return state.me; }, get staff() { return state.staff; }, get stats() { return state.stats; },
     on: (f) => subs.add(f), boot, saveCart, product, branchOnly, track, place, phoneOrder, move, setProduct, addProduct, setSettings, setClosed, setOut, login, logout, loadStaff, staffAdmin, firstAdmin, loadStats, lookup,
     branch: (id) => BRANCHES.find((b) => b.id === id),
-    lines: () => Object.keys(cart.lines).map((id) => ({ p: product(id), qty: cart.lines[id], note: cart.notes[id] || '' })).filter((l) => l.p && l.p.on && !branchOnly(l.p)),
+    lines: () => Object.keys(cart.lines).map((id) => ({ p: product(id), qty: byKilo(product(id)) ? cart.lines[id] : Math.ceil(cart.lines[id]), note: cart.notes[id] || '' })).filter((l) => l.p && l.p.on && !branchOnly(l.p)),
     total: (o) => o.total,
     missing: (b, ids) => ids.filter((id) => (db.out[b] || []).includes(id)).map((id) => (product(id) || {}).name).filter(Boolean),
     next: (o) => FLOW[o.mode][FLOW[o.mode].indexOf(o.status) + 1],

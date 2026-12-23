@@ -166,7 +166,7 @@ const Staff = (() => {
     tab(el) { ui.tab = el.dataset.id; ui.q = ''; ui.cancel = 0; again(); },
     poOpen() { ui.phone = true; again(); $('#po-name').focus(); }, poClose() { ui.phone = false; again(); },
     poMode(el) { ui.po.mode = el.dataset.id; again(); },
-    poQty(el) { const l = ui.po.lines, id = el.dataset.id, n = Math.min(99, (l[id] || 0) + Number(el.dataset.d)); if (n > 0) l[id] = n; else delete l[id]; again(); },
+    poQty(el) { const l = ui.po.lines, id = el.dataset.id, n = bump(Store.product(id), l[id] || 0, el.dataset.d); if (n > 0) l[id] = n; else delete l[id]; again(); },
     admin(el) { ui.admin = el.dataset.id; ui.pass = ''; ui.staffErr = ''; if (ui.admin === 'staff') Store.loadStaff(); again(); }, range(el) { ui.range = el.dataset.id; delete Store.stats[ui.range]; again(); },
     async pricesOk() { if (await Store.setSettings({ sample_prices: false })) toast('تمام، الأسعار اتعلّم عليها إنها متراجعة'); }
   };

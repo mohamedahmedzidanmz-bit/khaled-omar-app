@@ -36,7 +36,11 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 const statusTag = (o) => `<span class="tag ${o.status === 'new' ? 'red' : o.status === 'cancelled' ? 'off' : o.status === 'done' ? '' : 'goldbg'}">${STATUS[o.status]}</span>`;
-const itemList = (o) => `<ul>${o.items.map((i) => `<li><b>${i.qty}×</b><span>${esc(i.name)}${i.note ? `<br><small>ملاحظة: ${esc(i.note)}</small>` : ''}</span></li>`).join('')}</ul>`;
+// أصناف الكيلو بتتطلب بنص كيلو، والباقي بالعدد
+const KILO = 'بالكيلو', byKilo = (p) => !!p && p.unit === KILO, step = (p) => (byKilo(p) ? 0.5 : 1);
+const bump = (p, now, d) => Math.min(99, Math.max(0, now + Number(d) * step(p)));
+const qtyText = (q, unit) => { if (unit !== KILO) return `${q}×`; const n = Math.floor(q), half = q % 1 ? 'نص' : ''; return !n ? 'نص كيلو' : `${n === 1 ? 'كيلو' : `${n} كيلو`}${half ? ' ونص' : ''}`; };
+const itemList = (o) => `<ul>${o.items.map((i) => `<li><b>${qtyText(i.qty, i.unit)}</b><span>${esc(i.name)}${i.note ? `<br><small>ملاحظة: ${esc(i.note)}</small>` : ''}</span></li>`).join('')}</ul>`;
 const branchName = (id) => { const b = Store.branch(id); return b ? (b.name.startsWith('فرع') ? b.name : `فرع ${b.name}`) : ''; };
 const openBranches = () => BRANCHES.filter((b) => !Store.db.closed.includes(b.id));
 const branchOptions = (sel, first) => `<option value="">${first}</option>` + openBranches().map((b) => `<option value="${b.id}"${b.id === sel ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
