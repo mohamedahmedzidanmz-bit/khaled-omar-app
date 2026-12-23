@@ -122,9 +122,27 @@ const Staff = (() => {
 
   const login = () => `<div class="wrap narrow"><form id="login" class="section stack" novalidate><h1>دخول الموظفين</h1><label class="f">اسم الدخول<input name="user" id="lg-user" dir="ltr" autocomplete="username" autocapitalize="none" maxlength="100"></label><label class="f">كلمة السر<input name="password" id="lg-password" type="password" dir="ltr" autocomplete="current-password"></label><span class="err" role="alert">${esc(ui.loginErr)}</span><button class="btn big">ادخل</button><p class="soft">نسيت كلمة السر؟ الإدارة تقدر تغيّرهالك.</p></form></div>`;
   const gated = Object.fromEntries(Object.entries(views).map(([r, f]) => [r, (arg) => (!Store.me ? login() : can(r) ? f(arg) : views[Store.me.role]())]));
+  // إنشاء أول حساب إدارة: #setup-الكود
+  const link = { code: '', state: '', err: '' };
+  async function checkLink() { link.state = 'wait'; const r = await Store.firstAdmin({ action: 'check', code: link.code }); link.state = r.ok ? 'ok' : r.dead ? 'dead' : 'net'; link.err = r.error || ''; again(); }
+  gated.setup = (code) => {
+    if (Store.me) return gated.staff('');
+    if (link.code !== code || !link.state) { link.code = code; checkLink(); }
+    const box = (h, p, b) => `<div class="wrap narrow"><div class="section stack"><h1>${h}</h1><p>${p}</p>${b}</div></div>`;
+    if (link.state === 'wait') return box('حساب الإدارة', 'بنراجع الرابط…', '');
+    if (link.state === 'net') return box('حساب الإدارة', esc(link.err), '<button class="btn" data-act="linkAgain">جرّب تاني</button>');
+    if (link.state === 'dead') return box('الرابط مش شغال', esc(link.err) + '. لو عملت حسابك خلاص، ادخل بيه.', '<a class="btn" href="#staff">دخول الموظفين</a>');
+    return `<div class="wrap narrow"><form id="setup" class="section stack" novalidate><h1>إنشاء حساب الإدارة</h1><p class="soft">الرابط ده بيشتغل مرة واحدة. بعد كده هتدخل بالإيميل وكلمة السر من «دخول الموظفين».</p>
+      <label class="f">اسمك<input name="name" id="su-name" maxlength="60" autocomplete="name"><span class="err" data-err="name"></span></label>
+      <label class="f">الإيميل<input name="email" id="su-email" type="email" dir="ltr" maxlength="100" autocomplete="username" autocapitalize="none"><span class="err" data-err="email"></span></label>
+      <label class="f">كلمة السر (8 حروف أو أكتر)<input name="password" id="su-password" type="password" dir="ltr" maxlength="72" autocomplete="new-password"><span class="err" data-err="password"></span></label>
+      <label class="f">اكتب كلمة السر تاني<input name="again" id="su-again" type="password" dir="ltr" maxlength="72" autocomplete="new-password"><span class="err" data-err="again"></span></label>
+      <span class="err" role="alert"></span><button class="btn big">إنشاء الحساب</button></form></div>`;
+  };
   const again = () => App.render(true);
   const moved = (ok, msg) => { again(); if (ok !== null) toast(ok ? msg : 'الطلب ده حالته اتغيرت من مكان تاني'); };
   const acts = {
+    linkAgain() { checkLink(); again(); },
     logout() { ui.po = blankPo(); ui.admin = 'overview'; Store.logout(); },
     passAsk(el) { ui.pass = el.dataset.id; again(); $('#ps-new').focus(); }, passNo() { ui.pass = ''; again(); },
     async staffOn(el) { el.disabled = true; const e = await Store.staffAdmin({ action: 'active', user_id: el.dataset.id, active: el.dataset.d === '1' }); toast(e || 'اتحفظ'); again(); },
@@ -162,6 +180,15 @@ const Staff = (() => {
   async function submit(f) {
     const v = (n) => f.elements[n].value.trim(), btn = $('button:not([type=button])', f);
     if (f.id === 'login') { btn.disabled = true; ui.loginErr = await Store.login(v('user'), f.elements.password.value); if (ui.loginErr) { btn.disabled = false; $('[role=alert]', f).textContent = ui.loginErr; } else App.render(); return; }
+    if (f.id === 'setup') {
+      const pw = f.elements.password.value, email = v('email');
+      if (!check(f, [['name', v('name').length < 2, 'اكتب اسمك'], ['email', !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'اكتب الإيميل صح'], ['password', pw.length < 8, '8 حروف على الأقل'], ['again', pw !== f.elements.again.value, 'كلمة السر مش زي اللي فوق']])) return;
+      btn.disabled = true; $('[role=alert]', f).textContent = '';
+      const r = await Store.firstAdmin({ action: 'create', code: link.code, name: v('name'), email, password: pw });
+      if (!r.ok) { if (r.dead) { link.state = 'dead'; link.err = r.error; App.render(); } else { btn.disabled = false; $('[role=alert]', f).textContent = r.error; } return; }
+      link.code = ''; link.state = ''; ui.loginErr = await Store.login(email, pw); if (!ui.loginErr) toast('حساب الإدارة اتعمل'); else ui.loginErr = 'الحساب اتعمل. ادخل بالإيميل وكلمة السر.';
+      history.replaceState(null, '', '#staff'); dispatchEvent(new Event('hashchange')); return;
+    }
     if (f.id === 'newpass') {
       if (!check(f, [['password', f.elements.password.value.length < 8, '8 حروف على الأقل']])) return; btn.disabled = true;
       const e = await Store.staffAdmin({ action: 'password', user_id: ui.pass, password: f.elements.password.value }); if (!e) ui.pass = ''; again(); toast(e || 'كلمة السر اتغيرت'); return;

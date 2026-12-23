@@ -128,6 +128,13 @@ const Store = (() => {
     if (error) { let m = ''; try { m = (await error.context.json()).error; } catch (e) { /* مفيش رد مفهوم */ } return m || 'الاتصال فيه مشكلة، جرّب تاني'; }
     await loadStaff(); return '';
   }
+  // أول حساب إدارة، برابط بيشتغل مرة واحدة
+  async function firstAdmin(body) {
+    const { error } = await sb.functions.invoke('first-admin', { body });
+    if (!error) return { ok: true };
+    let m = ''; try { m = (await error.context.json()).error; } catch (e) { /* مفيش رد مفهوم */ }
+    return { ok: false, dead: !!m && error.context.status === 403, error: m || 'الاتصال فيه مشكلة، جرّب تاني' };
+  }
   async function loadStats(range) {
     const d = new Date(); d.setHours(0, 0, 0, 0); if (range === 'week') d.setDate(d.getDate() - 6);
     state.stats[range] = state.stats[range] || 'loading'; const r = await run(sb.rpc('admin_stats', { p_from: d.toISOString() }));
@@ -140,7 +147,7 @@ const Store = (() => {
   const branchOnly = (p) => (CATS.find((c) => c.id === p.cat) || {}).order === 'branch';
   return {
     db, get cart() { return cart; }, get ready() { return state.ready; }, get me() { return state.me; }, get staff() { return state.staff; }, get stats() { return state.stats; },
-    on: (f) => subs.add(f), boot, saveCart, product, branchOnly, track, place, phoneOrder, move, setProduct, addProduct, setSettings, setClosed, setOut, login, logout, loadStaff, staffAdmin, loadStats, lookup,
+    on: (f) => subs.add(f), boot, saveCart, product, branchOnly, track, place, phoneOrder, move, setProduct, addProduct, setSettings, setClosed, setOut, login, logout, loadStaff, staffAdmin, firstAdmin, loadStats, lookup,
     branch: (id) => BRANCHES.find((b) => b.id === id),
     lines: () => Object.keys(cart.lines).map((id) => ({ p: product(id), qty: cart.lines[id], note: cart.notes[id] || '' })).filter((l) => l.p && l.p.on && !branchOnly(l.p)),
     total: (o) => o.total,
