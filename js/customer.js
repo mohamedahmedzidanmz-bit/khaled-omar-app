@@ -3,6 +3,7 @@ const Customer = (() => {
   const ui = { cat: 'all', q: '', qty: 1, note: '', pid: '', bq: '', track: null, trackErr: '' };
   const cartCount = () => Store.lines().reduce((a, l) => a + l.qty, 0);
   const visible = () => Store.db.products;
+  const cats = () => CATS.filter((c) => visible().some((p) => p.cat === c.id));
 
   const titleBar = (t, sub, back) => `<div class="title">${back ? `<a class="icon-btn light" href="${back}" aria-label="رجوع">${icon('back')}</a>` : ''}<div><h1>${t}</h1>${sub ? `<p class="soft">${sub}</p>` : ''}</div></div>`;
 
@@ -40,16 +41,16 @@ const Customer = (() => {
       return `<div class="wrap gap">
         ${b.on ? `<section class="hero"><div class="txt"><span class="tag goldbg">${esc(b.tag)}</span><h1>${esc(b.title)}</h1><button class="btn on-red" data-act="cat" data-id="${esc(b.cat)}">${b.cat === 'cake' ? 'شوف التورت' : 'اطلب دلوقتي'}</button></div><img src="img/hero.jpg" alt="جاتوه ميلكي وجاتوه لباني"></section>` : '<h1>أهلًا بيك في محطة الحلويات</h1>'}
         ${live ? `<a class="live" href="#track">${icon('track')}<span class="grow"><b>طلبك رقم ${live.id}</b><br><span class="soft">${STATUS[live.status]}</span></span><span class="gold">تابعه</span></a>` : ''}
-        <section class="stack"><h2>الأقسام</h2><div class="cats">${CATS.map((c) => `<a href="#menu" data-act="cat" data-id="${c.id}"><img src="${img(c.img)}" alt="">${c.name}</a>`).join('')}</div></section>
+        <section class="stack"><h2>الأقسام</h2><div class="cats">${cats().map((c) => `<a href="#menu" data-act="cat" data-id="${c.id}"><img src="${img(c.img)}" alt="">${c.name}</a>`).join('')}</div></section>
         ${best.length ? `<section class="stack"><div class="between"><h2>الأكثر طلبًا</h2><button class="btn plain sm" data-act="cat" data-id="all">الكل</button></div><div class="grid">${best.map(card).join('')}</div></section>` : ''}
-        <a class="cafe" href="#menu" data-act="cat" data-id="cafe"><img src="img/cappuccino.jpg" alt=""><span class="grow"><span class="tag red">جديد</span><h2>خالد كافيه</h2><span>حاليًا في فرع الكيلو 21 بجانب زورو كافيه</span></span></a>
+        <a class="cafe" ${cats().some((c) => c.id === "cafe") ? `href="#menu" data-act="cat" data-id="cafe"` : `href="#branches"`}><img src="img/cappuccino.jpg" alt=""><span class="grow"><span class="tag red">جديد</span><h2>خالد كافيه</h2><span>حاليًا في فرع الكيلو 21 بجانب زورو كافيه</span></span></a>
         <div class="links"><a class="card" href="#track">${icon('track')}تتبع طلبك</a><a class="card" href="#channels">${icon('shield')}قنواتنا الرسمية</a></div>
       </div>`;
     },
     menu() {
       return `<div class="wrap stack">${titleBar('المنيو')}
         <div class="menu stack"><aside class="stack"><label class="f" for="q">ابحث في المنيو<input id="q" type="search" value="${esc(ui.q)}" placeholder="بتدور على إيه؟" autocomplete="off"></label>
-        <div class="chips" role="group" aria-label="الأقسام">${[{ id: 'all', name: 'الكل' }, ...CATS].map((c) => `<button data-act="filter" data-id="${c.id}" aria-pressed="${ui.cat === c.id}">${c.name}</button>`).join('')}</div></aside>
+        <div class="chips" role="group" aria-label="الأقسام">${[{ id: 'all', name: 'الكل' }, ...cats()].map((c) => `<button data-act="filter" data-id="${c.id}" aria-pressed="${ui.cat === c.id}">${c.name}</button>`).join('')}</div></aside>
         <div id="results" aria-live="polite">${results()}</div></div></div>`;
     },
     product(id) {
@@ -60,7 +61,7 @@ const Customer = (() => {
       return `<div class="wrap stack"><a class="icon-btn light" href="#menu" aria-label="رجوع للمنيو">${icon('back')}</a>
         <div class="pd"><img src="${photo(p)}" alt="${esc(p.name)}"><div class="stack">
           <span class="gold">${cat ? cat.name : ''}</span><h1>${esc(p.name)}</h1><p class="soft">${esc(p.unit)}</p><div style="font-size:28px">${priceTag(p)}</div>${p.cut ? `<span class="tag red" style="justify-self:start">خصم اليوم ${p.cut}%</span>` : ""}
-          ${cake ? `<div class="note">التورت بتتحجز من الفرع نفسه، عشان تختار المقاس والكتابة وميعاد الاستلام مع زمايلنا هناك.</div>`
+          ${cake ? `<div class="note">التورت بتتحجز من الفرع نفسه، عشان تختار المقاس والكتابة وميعاد الاستلام مع زمايلنا هناك.${p.grp === "التورت المقاسات" ? "<br>إضافة صورة 75 ج.م، وحشو مكسرات 100 ج.م، والاتنين من غير خصم." : ""}</div>`
             : `<div class="between card"><b>الكمية</b><span class="qty"><button data-act="qty" data-d="1" aria-label="زوّد">+</button><b id="qty" aria-live="polite">${ui.qty}</b><button data-act="qty" data-d="-1" aria-label="قلّل">−</button></span></div>
             <label class="f" for="pnote">ملاحظات على الطلب<textarea id="pnote" rows="2" maxlength="200" placeholder="مثلًا: تغليف هدية">${esc(ui.note)}</textarea></label>`}
           <div class="buybar">${cake ? `<a class="btn big" href="#book-${esc(p.id)}">الحجز من الفرع</a>` : p.on ? `<button class="btn big" data-act="buy" data-id="${esc(p.id)}">أضف للسلة</button>` : '<button class="btn big" disabled>خلص النهارده</button>'}</div>
@@ -79,7 +80,7 @@ const Customer = (() => {
     cart() {
       const ls = Store.lines(), n = cartCount();
       if (!n) return `<div class="wrap">${titleBar('السلة')}<div class="empty">${icon('cart')}<h2>السلة فاضية</h2><p class="soft">اختار من المنيو وحلّي يومك</p><a class="btn" href="#menu">افتح المنيو</a></div></div>`;
-      return `<div class="wrap stack">${titleBar('السلة', `${n} ${n > 10 || n < 3 ? 'قطعة' : 'قطع'} في السلة`)}
+      return `<div class="wrap stack">${titleBar('السلة', `${ls.length === 1 ? "صنف واحد" : ls.length === 2 ? "صنفين" : `${ls.length} ${ls.length > 10 ? "صنف" : "أصناف"}`} في السلة`)}
         <div class="split stack"><div class="stack">${ls.map(({ p, qty, note }) => `<div class="card line-item"><img src="${photo(p)}" alt=""><div><h3>${esc(p.name)}</h3><span class="soft">${p.cut ? `<s>${money(p.price)}</s> ` : ""}${money(p.now)}، ${esc(p.unit)}</span>${note ? `<br><span class="gold">${esc(note)}</span>` : ''}</div>
           <span class="qty"><button data-act="line" data-id="${esc(p.id)}" data-d="1" aria-label="زوّد ${esc(p.name)}">+</button><b>${qty}</b><button data-act="line" data-id="${esc(p.id)}" data-d="-1" aria-label="قلّل ${esc(p.name)}">−</button></span></div>`).join('')}</div>
         <aside class="stack">${summary('delivery', true)}<a class="btn big" href="#checkout">كمّل الطلب</a></aside></div></div>`;
@@ -126,10 +127,10 @@ const Customer = (() => {
 
   const missing = (t) => `<div class="wrap"><div class="empty">${icon('menu')}<h2>${t}</h2><a class="btn" href="#menu">افتح المنيو</a></div></div>`;
   function results() {
-    const norm = (s) => s.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase();
-    const q = norm(ui.q.trim());
-    const ps = visible().filter((p) => (ui.cat === 'all' || p.cat === ui.cat) && (!q || norm(p.name).includes(q)));
-    return ps.length ? `<div class="grid">${ps.map(card).join('')}</div>` : `<div class="empty"><h2>مفيش نتايج</h2><p class="soft">جرّب كلمة تانية أو قسم تاني</p><button class="btn line" data-act="clear">امسح البحث</button></div>`;
+    const q = norm(ui.q);
+    const ps = visible().filter((p) => (ui.cat === 'all' || p.cat === ui.cat) && (!q || norm(p.name + " " + grpOf(p)).includes(q)));
+    const gs = [...new Set(ps.map(grpOf))];
+    return ps.length ? `<div class="gap">${gs.map((g) => `<section class="stack"><h2>${esc(g)}</h2><div class="grid">${ps.filter((p) => grpOf(p) === g).map(card).join('')}</div></section>`).join('')}</div>` : `<div class="empty"><h2>مفيش نتايج</h2><p class="soft">جرّب كلمة تانية أو قسم تاني</p><button class="btn line" data-act="clear">امسح البحث</button></div>`;
   }
   function branchList() {
     const q = ui.bq.trim().replace(/[أإآ]/g, 'ا');

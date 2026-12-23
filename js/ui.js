@@ -4,6 +4,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const money = (n) => `${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} ج.م`;
 // أرقام عربية (٠-٩) تتحول لإنجليزية قبل أي فحص
 const latin = (s) => String(s || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.');
+// بحث بالعربي من غير ما الهمزات والتاء المربوطة تفرق
+const norm = (s) => String(s || '').trim().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase();
+const grpOf = (p) => p.grp || (CATS.find((c) => c.id === p.cat) || {}).name || '';
 const cleanPhone = (s) => { let p = latin(s).replace(/\D/g, ''); if (p.startsWith('0020')) p = p.slice(3); else if (p.startsWith('20') && p.length === 12) p = p.slice(1); return p; };
 const okPhone = (p) => /^01[0125]\d{8}$/.test(p);
 // السعر الأصلي مشطوب وجنبه سعر اليوم. الحساب نفسه في القاعدة (discount_of)

@@ -1,7 +1,10 @@
 // لوحة الفروع، الكول سنتر، والإدارة
 const Staff = (() => {
   let savedBranch = ''; try { savedBranch = localStorage.getItem('ko-branch') || ''; } catch (e) { /* عادي */ }
-  const ui = { branch: savedBranch || 'smouha', tab: 'new', q: '', phone: false, po: null, cancel: 0, assign: {}, admin: 'overview', range: 'today', loginErr: '', staffErr: '', pass: '' };
+  const ui = { branch: savedBranch || 'smouha', tab: 'new', q: '', phone: false, po: null, cancel: 0, assign: {}, admin: 'overview', range: 'today', loginErr: '', staffErr: '', pass: '', f: { po: '', out: '', menu: '' } };
+  // بحث سريع في قوايم الأصناف الطويلة
+  const off = (k, p, keep) => (ui.f[k] && !keep && !norm(p.name + ' ' + grpOf(p)).includes(norm(ui.f[k])) ? ' hidden' : '');
+  const finder = (k) => `<label class="f" for="f-${k}">دوّر على صنف<input id="f-${k}" type="search" data-find="${k}" value="${esc(ui.f[k])}" autocomplete="off"></label>`;
   const blankPo = () => ({ name: '', phone: '', address: '', mode: 'delivery', branch: '', lines: {}, note: '' });
   ui.po = blankPo();
   const orders = () => Store.db.orders;
@@ -50,7 +53,7 @@ const Staff = (() => {
         ${p.mode === 'delivery' ? `<label class="f">العنوان<textarea name="address" id="po-address" rows="2" maxlength="300">${esc(p.address)}</textarea><span class="err" data-err="address"></span></label>` : ''}
         <label class="f">${p.mode === 'delivery' ? 'الفرع اللي هيجهّز' : 'فرع الاستلام'}<select name="branch" id="po-branch">${branchOptions(p.branch, 'اختار الفرع')}</select><span class="err" data-err="branch"></span></label>
         <label class="f">ملاحظات<input name="note" id="po-note" maxlength="200" value="${esc(p.note)}"></label></div>
-      <div class="stack"><h3>الأصناف</h3><span class="err" data-err="items"></span>${ps.map((x) => `<div class="between"><span>${esc(x.name)} <span class="soft">${x.cut ? `<s>${money(x.price)}</s> ` : ""}${money(x.now)}</span></span><span class="qty"><button type="button" data-act="poQty" data-id="${esc(x.id)}" data-d="1" aria-label="زوّد ${esc(x.name)}">+</button><b>${p.lines[x.id] || 0}</b><button type="button" data-act="poQty" data-id="${esc(x.id)}" data-d="-1" aria-label="قلّل ${esc(x.name)}">−</button></span></div>`).join('')}
+      <div class="stack"><h3>الأصناف</h3>${finder("po")}<span class="err" data-err="items"></span><div class="stack picks">${ps.map((x) => `<div class="between" data-in="po" data-n="${esc(x.name + " " + grpOf(x))}"${p.lines[x.id] ? " data-keep" : ""}${off("po", x, p.lines[x.id])}><span>${esc(x.name)} <span class="soft">${esc(x.unit)}، ${x.cut ? `<s>${money(x.price)}</s> ` : ""}${money(x.now)}</span></span><span class="qty"><button type="button" data-act="poQty" data-id="${esc(x.id)}" data-d="1" aria-label="زوّد ${esc(x.name)}">+</button><b>${p.lines[x.id] || 0}</b><button type="button" data-act="poQty" data-id="${esc(x.id)}" data-d="-1" aria-label="قلّل ${esc(x.name)}">−</button></span></div>`).join('')}</div>
         <p class="note">التورت بتتحجز من الفرع. وجّه العميل لأقرب فرع ليه.</p><div class="sum"><div class="between t" style="border:0;padding:0"><span>الإجمالي</span><span>${money(sub ? sub + fee : 0)}</span></div></div><button class="btn big">سجّل الطلب</button></div></div></form>`;
   }
 
@@ -77,7 +80,7 @@ const Staff = (() => {
     },
     menu() {
       return `${Store.db.samplePrices ? '<div class="note between wrapx"><span>الأسعار الحالية تجريبية. عدّلها بالأسعار الفعلية وبعدها دوس «راجعت الأسعار».</span><button class="btn sm" data-act="pricesOk">راجعت الأسعار</button></div>' : ''}
-        <section class="section"><h2>الأصناف</h2>${Store.db.products.map((p) => `<div class="prow"><img src="${photo(p)}" alt=""><div><h3>${esc(p.name)}</h3><span class="soft">${esc((CATS.find((c) => c.id === p.cat) || {}).name)}، ${esc(p.unit)}${Store.branchOnly(p) ? '، حجز من الفرع' : ''}</span></div>
+        <section class="section"><h2>الأصناف</h2>${finder("menu")}${Store.db.products.map((p) => `<div class="prow" data-in="menu" data-n="${esc(p.name + " " + grpOf(p))}"${off("menu", p)}><img src="${photo(p)}" alt=""><div><h3>${esc(p.name)}</h3><span class="soft">${esc(grpOf(p))}، ${esc(p.unit)}${Store.branchOnly(p) ? '، حجز من الفرع' : ''}</span></div>
           <div class="ctl"><label>السعر<input type="text" inputmode="decimal" dir="ltr" id="pr-${esc(p.id)}" data-price="${esc(p.id)}" value="${p.price}"></label><label>خصم %<input type="text" inputmode="numeric" dir="ltr" id="of-${esc(p.id)}" data-cut="${esc(p.id)}" value="${p.off ?? ""}" placeholder="زي القسم"></label><label><input type="checkbox" id="on-${esc(p.id)}" data-flag="on" data-id="${esc(p.id)}" ${p.on ? 'checked' : ''}>متاح</label><label><input type="checkbox" id="be-${esc(p.id)}" data-flag="best" data-id="${esc(p.id)}" ${p.best ? 'checked' : ''}>الأكثر طلبًا</label></div></div>`).join('')}</section>
         <form id="newp" class="section stack" novalidate><h2>صنف جديد</h2><div class="half stack"><label class="f">الاسم<input name="name" id="np-name" maxlength="60"><span class="err" data-err="name"></span></label><label class="f">القسم<select name="cat" id="np-cat">${CATS.map((c) => `<option value="${c.id}">${c.name}</option>`).join('')}</select></label><label class="f">الوحدة<input name="unit" id="np-unit" maxlength="30" placeholder="بالكيلو، بالقطعة"><span class="err" data-err="unit"></span></label><label class="f">السعر<input name="price" id="np-price" inputmode="decimal" dir="ltr" style="text-align:right"><span class="err" data-err="price"></span></label></div><p class="soft">الصنف الجديد بيظهر بصورة القسم لحد ما تتضاف صورته.</p><button class="btn">ضيف الصنف</button></form>`;
     },
@@ -110,7 +113,7 @@ const Staff = (() => {
       return `<div class="wrap gap"><div class="between wrapx"><h1>${esc(branchName(myBranch()))}</h1>${Store.me.role === 'branch' ? '' : `<label class="f">الفرع<select id="my-branch">${BRANCHES.map((b) => `<option value="${b.id}"${b.id === ui.branch ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>`}</div>
         <p class="soft">اتسلّم النهارده ${done.length} طلب بقيمة ${money(done.reduce((a, o) => a + Store.total(o), 0))}</p>
         <div class="board four">${cols.map(([s, t]) => { const l = mine.filter((o) => o.status === s).sort((a, b) => a.created - b.created); return `<section class="col"><header><h2>${t}</h2><span class="count">${l.length}</span></header>${l.map(branchCard).join('') || '<p class="soft">مفيش طلبات</p>'}</section>`; }).join('')}</div>
-        <section class="section stack"><h2>إيه اللي خلص في الفرع؟</h2><p class="soft">علّم على الصنف اللي خلص. العميل مش هيقدر يستلمه من عندك، والكول سنتر هيظهرله تنبيه.</p><div class="checks">${Store.db.products.filter((p) => !Store.branchOnly(p)).map((p) => `<label><input type="checkbox" id="out-${esc(p.id)}" data-out="${esc(p.id)}" ${out.includes(p.id) ? 'checked' : ''}>${esc(p.name)}</label>`).join('')}</div></section></div>`;
+        <section class="section stack"><h2>إيه اللي خلص في الفرع؟</h2><p class="soft">علّم على الصنف اللي خلص. العميل مش هيقدر يستلمه من عندك، والكول سنتر هيظهرله تنبيه.</p>${finder("out")}<div class="checks">${Store.db.products.filter((p) => !Store.branchOnly(p)).map((p) => `<label data-in="out" data-n="${esc(p.name + " " + grpOf(p))}"${out.includes(p.id) ? " data-keep" : ""}${off("out", p, out.includes(p.id))}><input type="checkbox" id="out-${esc(p.id)}" data-out="${esc(p.id)}" ${out.includes(p.id) ? 'checked' : ''}>${esc(p.name)}</label>`).join('')}</div></section></div>`;
     },
     callcenter() {
       const n = (f) => orders().filter(f).length;
@@ -172,6 +175,7 @@ const Staff = (() => {
   let finding;
   function input(e) {
     const t = e.target, d = t.dataset;
+    if (d.find) { ui.f[d.find] = t.value; const q = norm(t.value); document.querySelectorAll('[data-in=' + d.find + ']').forEach((n) => { n.hidden = !!q && !n.hasAttribute('data-keep') && !norm(n.dataset.n).includes(q); }); return; }
     if (t.id === 'ccq') { ui.q = t.value; $('#cclist').innerHTML = ccList(); clearTimeout(finding); const q = latin(ui.q.trim()); finding = setTimeout(async () => { await Store.lookup(q); if ($('#cclist') && latin(ui.q.trim()) === q) $('#cclist').innerHTML = ccList(); }, 500); return; }
     if (t.closest('#po') && t.name) ui.po[t.name] = t.value;
     if (e.type !== 'change') return;
