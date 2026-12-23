@@ -27,11 +27,13 @@ const Store = (() => {
   async function run(q) { try { const { data, error } = await q; if (error) { say(error); return { ok: false }; } return { ok: true, data }; } catch (e) { say(e); return { ok: false }; } }
 
   async function loadCatalog() {
-    const rs = await Promise.all([sb.from('settings').select('*').single(), sb.from('products').select('*').order('sort').order('id'), sb.from('branches').select('id,closed'), sb.from('branch_out').select('*')]);
-    const bad = rs.find((r) => r.error); if (bad) throw bad.error;
-    const [s, p, b, o] = rs.map((r) => r.data), out = {};
+    // لو الرد اتأخر ثانيتين بنبعت نداء تاني وناخد اللي يوصل الأول
+    const ask = async () => { const { data, error } = await sb.rpc('catalog', {}, { get: true }); if (error) throw error; return data; };
+    let timer; const first = ask(), second = new Promise((ok, no) => { timer = setTimeout(() => ask().then(ok, no), 2000); first.catch(() => { clearTimeout(timer); ask().then(ok, no); }); });
+    const got = await Promise.any([first, second]); clearTimeout(timer);
+    const { settings: s, products: p, closed, out: o } = got, out = {};
     o.forEach((x) => { (out[x.branch_id] = out[x.branch_id] || []).push(x.product_id); });
-    const next = { fee: Number(s.fee), samplePrices: s.sample_prices, accepting: s.accepting, banner: s.banner, products: p.map(({ active, sort, ...x }) => ({ ...x, price: Number(x.price), on: active })), closed: b.filter((x) => x.closed).map((x) => x.id), out };
+    const next = { fee: Number(s.fee), samplePrices: s.sample_prices, accepting: s.accepting, banner: s.banner, products: p.map(({ active, sort, ...x }) => ({ ...x, price: Number(x.price), on: active })), closed, out };
     const changed = Object.keys(next).some((k) => JSON.stringify(next[k]) !== JSON.stringify(db[k]));
     Object.assign(db, next); try { localStorage.setItem(MENU, JSON.stringify(next)); } catch (e) { /* عادي */ } return changed;
   }
