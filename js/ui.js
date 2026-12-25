@@ -13,8 +13,8 @@ const okPhone = (p) => /^01[0125]\d{8}$/.test(p);
 const priceTag = (p) => (p.cut ? `<span class="price"><s class="was"><span class="sr">بدل </span>${money(p.price)}</s> ${money(p.now)}</span>` : `<span class="price">${money(p.price)}</span>`);
 const time = (t) => new Date(t).toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
 const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'دلوقتي' : m < 60 ? `من ${m} دقيقة` : m < 1440 ? `من ${Math.floor(m / 60)} س${m % 60 ? ` و${m % 60} د` : ''}` : `من ${Math.floor(m / 1440)} يوم`; };
-const img = (name) => `img/${/^[\w-]+$/.test(name) ? name : 'milky'}.jpg`;
-// صورة مرفوعة من الإدارة، وإلا صورة الصنف اللي مع التطبيق، وإلا لوجو على أبيض
+const img = (name) => `img/${/^[\w-]+$/.test(name) ? name : 'milky'}.jpg?v=11`;
+// صورة مرفوعة من الإدارة، وإلا صورة الصنف اللي مع التطبيق، وإلا لوجو على كريمي
 const bundled = (id) => TRIAL_PHOTOS.includes(id) || PRODUCTS.some((x) => x.id === id);
 const ownPhoto = (p) => !!p.photo || bundled(p.id);
 const photo = (p) => (p.photo ? Store.photos + encodeURIComponent(p.photo) : img(bundled(p.id) ? p.id : 'nophoto'));
