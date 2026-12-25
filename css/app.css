@@ -279,3 +279,6 @@ input[type=checkbox] { width: 24px; min-height: 24px; height: 24px; accent-color
   .slider .act { flex-direction: column; align-items: flex-start; gap: 20px; }
   .slider .cost b { font-size: 32px; }
 }
+/* صور المنتجات على أبيض بفراغ حواليها */
+.prod { background: #fff; }
+.prod .pic img, .pd > img { object-fit: contain; padding: 10px; background: #fff; }

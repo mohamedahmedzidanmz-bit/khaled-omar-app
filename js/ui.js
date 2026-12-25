@@ -14,10 +14,10 @@ const priceTag = (p) => (p.cut ? `<span class="price"><s class="was"><span class
 const time = (t) => new Date(t).toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
 const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'دلوقتي' : m < 60 ? `من ${m} دقيقة` : m < 1440 ? `من ${Math.floor(m / 60)} س${m % 60 ? ` و${m % 60} د` : ''}` : `من ${Math.floor(m / 1440)} يوم`; };
 const img = (name) => `img/${/^[\w-]+$/.test(name) ? name : 'milky'}.jpg`;
-// صورة مرفوعة من الإدارة، وإلا صورة الصنف اللي مع التطبيق، وإلا صورة القسم
+// صورة مرفوعة من الإدارة، وإلا صورة الصنف اللي مع التطبيق، وإلا لوجو على أبيض
 const bundled = (id) => TRIAL_PHOTOS.includes(id) || PRODUCTS.some((x) => x.id === id);
 const ownPhoto = (p) => !!p.photo || bundled(p.id);
-const photo = (p) => (p.photo ? Store.photos + encodeURIComponent(p.photo) : img(bundled(p.id) ? p.id : (CATS.find((c) => c.id === p.cat) || CATS[1]).img));
+const photo = (p) => (p.photo ? Store.photos + encodeURIComponent(p.photo) : img(bundled(p.id) ? p.id : 'nophoto'));
 // بانر أول الصفحة: واحد من الأكثر مبيعًا وواحد من الجديد بالتبادل، لحد 4 من كل نوع، وبصورة خاصة بس
 const starred = (k) => Store.db.products.filter((p) => p[k] && p.on);
 function slideItems() {
