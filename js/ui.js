@@ -15,8 +15,9 @@ const time = (t) => new Date(t).toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'n
 const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'دلوقتي' : m < 60 ? `من ${m} دقيقة` : m < 1440 ? `من ${Math.floor(m / 60)} س${m % 60 ? ` و${m % 60} د` : ''}` : `من ${Math.floor(m / 1440)} يوم`; };
 const img = (name) => `img/${/^[\w-]+$/.test(name) ? name : 'milky'}.jpg`;
 // صورة مرفوعة من الإدارة، وإلا صورة الصنف اللي مع التطبيق، وإلا صورة القسم
-const ownPhoto = (p) => !!p.photo || PRODUCTS.some((x) => x.id === p.id);
-const photo = (p) => (p.photo ? Store.photos + encodeURIComponent(p.photo) : img(PRODUCTS.some((x) => x.id === p.id) ? p.id : (CATS.find((c) => c.id === p.cat) || CATS[1]).img));
+const bundled = (id) => TRIAL_PHOTOS.includes(id) || PRODUCTS.some((x) => x.id === id);
+const ownPhoto = (p) => !!p.photo || bundled(p.id);
+const photo = (p) => (p.photo ? Store.photos + encodeURIComponent(p.photo) : img(bundled(p.id) ? p.id : (CATS.find((c) => c.id === p.cat) || CATS[1]).img));
 // بانر أول الصفحة: واحد من الأكثر مبيعًا وواحد من الجديد بالتبادل، لحد 4 من كل نوع، وبصورة خاصة بس
 const starred = (k) => Store.db.products.filter((p) => p[k] && p.on);
 function slideItems() {
